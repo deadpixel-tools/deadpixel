@@ -1,0 +1,31 @@
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# VS Code (keep shared recommendations only)
+.vscode/*
+!.vscode/extensions.json
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local secrets / config never committed
+secrets.h
+*.local.ini
+.env
+
+# Build outputs
+*.bin
+# ...except the generated vendor list, which ships in the UI image
+!data/oui.bin
+*.elf
+*.map
+blackbox-report.md
+
+# Python bytecode
+__pycache__/
+*.pyc
+dist/

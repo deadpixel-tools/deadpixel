@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds both firmware targets on every push and pull request, and runs the
+# automated checks that need no board (docs/testing.md, layers 1 and 2):
+#   guardrails   passive-only / self-hosted / learn.json coverage checks
+#   unit-tests   host-side unit tests (pio test -e native), with sanitizers
+#   static-analysis  cppcheck over src/ for each board (tools/static_check.py)
+# A change is only mergeable if headless AND cyd28 compile and both pass.
+
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: pio run -e ${{ matrix.env }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [headless, cyd28, devkit-oled]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: pip install "platformio==6.2.0"
+
+      - name: Build ${{ matrix.env }}
+        run: pio run -e ${{ matrix.env }}
+
+      - name: Firmware carries no build-machine paths
+        # tools/clean_paths.py rewrites the project and PlatformIO folders;
+        # on a PC the same map hides C:\Users\<name>. (Espressif's
+        # precompiled libraries carry their own CI's paths; those are not
+        # ours and are left alone.)
+        run: |
+          bin=.pio/build/${{ matrix.env }}/firmware.bin
+          if strings "$bin" | grep -F -e "$GITHUB_WORKSPACE" -e "$HOME/.platformio"; then
+            echo "::error::firmware.bin contains build-machine paths (see tools/clean_paths.py)"
+            exit 1
+          fi
+
+      - name: Build phone UI file system image
+        run: pio run -e ${{ matrix.env }} -t buildfs
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: deadpixel-${{ matrix.env }}
+          path: |
+            .pio/build/${{ matrix.env }}/firmware.bin
+            .pio/build/${{ matrix.env }}/bootloader.bin
+            .pio/build/${{ matrix.env }}/partitions.bin
+            .pio/build/${{ matrix.env }}/littlefs.bin
+          if-no-files-found: error
+
+  static-analysis:
+    name: static analysis (cppcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Pinned: a newer cppcheck can find new things and turn CI red on its own.
+      - name: Install cppcheck 2.22
+        run: pip install cppcheck==1.5.3
+      # All three boards; fails on cppcheck "error" findings only.
+      - name: cppcheck over src/
+        run: python tools/static_check.py
+
+  guardrails:
+    name: guardrail checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Passive-only and project rules
+        run: python tools/guardrails.py
+
+  unit-tests:
+    name: pio test -e native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: pio-native-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: pip install "platformio==6.2.0"
+
+      - name: Host-side unit tests (with AddressSanitizer + UBSan)
+        env:
+          DP_SANITIZE: "1"
+          # A failing Unity assertion jumps straight out of the test (longjmp),
+          # skipping destructors, so leak reports after a failure are noise.
+          # Out-of-bounds reads and undefined behaviour are still caught.
+          ASAN_OPTIONS: "detect_leaks=0"
+        run: pio test -e native -v

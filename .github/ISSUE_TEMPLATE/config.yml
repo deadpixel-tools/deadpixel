@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://deadpixelsc.tools/docs/bugs.html
+    about: Don't open a public issue. Email security@deadpixelsc.tools (details on this page).

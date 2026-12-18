@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# DeadPixel flash layout for 4 MB ESP32-WROOM-32 boards (both envs).
+#
+# Why a custom table (Stage 6): the Bluetooth stack roughly doubles the app,
+# which no longer fits the 1.25 MB app slot of Arduino's default.csv. That
+# table keeps TWO app slots for over-the-air updates, which DeadPixel does
+# not use (it is flashed over USB / the web flasher), so this one has a
+# single 2.25 MB app slot and a bigger file system for the phone UI.
+#
+# nvs stays at the same place and size as default.csv, so saved settings
+# (hotspot password, nicknames, trusted networks, demo mode) survive the
+# switch. The file system moves: after flashing this table, upload the file
+# system image again (pio run -t uploadfs).
+#
+# Name,   Type, SubType,  Offset,   Size
+nvs,      data, nvs,      0x9000,   0x5000
+otadata,  data, ota,      0xe000,   0x2000
+app0,     app,  ota_0,    0x10000,  0x240000
+spiffs,   data, spiffs,   0x250000, 0x1A0000
+coredump, data, coredump, 0x3F0000, 0x10000

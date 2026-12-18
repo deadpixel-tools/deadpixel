@@ -1,0 +1,1351 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     DeadPixel phone UI. Served from the board's LittleFS over its own WiFi
+     hotspot, so everything here is self-hosted: no CDN, no web fonts from
+     the internet, no framework. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DeadPixel</title>
+<meta name="theme-color" content="#0d0221">
+<meta name="color-scheme" content="dark">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<!-- iOS "Add to Home Screen" opens full-screen like an app -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DeadPixel">
+<script>
+  // Apply the saved theme before the page draws, so there's no flash.
+  try { const t = localStorage.getItem("dp.theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+@font-face { font-family: "Orbitron"; src: url("/fonts/orbitron-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Orbitron"; src: url("/fonts/orbitron-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+
+/* ---------- themes ----------
+   Every color on the page comes from these variables. The names are roles
+   from the original synthwave palette: magenta = main accent, cyan = second
+   accent, pink = headings, orange = warnings. A new theme is just a new
+   [data-theme] block below plus a button in Controls (and THEMES in app.js).
+   *-rgb copies exist so glows can use rgba(var(--cyan-rgb), .4). */
+:root {
+  --bg-deep: #0d0221; --bg-raised: #1a0b2e; --bg-term: #07010f; --bg-rgb: 13,2,33;
+  --magenta: #ff2e97; --cyan: #00f0ff; --purple: #b14aed;
+  --pink: #ff6ac1; --orange: #ff8a3d; --blue: #4d79ff;
+  --magenta-rgb: 255,46,151; --cyan-rgb: 0,240,255; --purple-rgb: 177,74,237; --orange-rgb: 255,138,61;
+  --text: #ece6ff; --text-dim: #a99cc8; --text-faint: #5d4e80; --line: #2c1a4d;
+  --on-accent: #fff;
+  --radius: 12px;
+  --font-display: "Orbitron", "Arial Narrow", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "Roboto Mono", monospace;
+  color-scheme: dark;
+}
+/* Terminal: green phosphor on black. Amber stays for warnings. */
+:root[data-theme="terminal"] {
+  --bg-deep: #010a04; --bg-raised: #04170b; --bg-term: #000; --bg-rgb: 1,10,4;
+  --magenta: #33ff66; --cyan: #00ff9c; --purple: #1fae5a;
+  --pink: #5cff8a; --orange: #ffc400; --blue: #0f8f4f;
+  --magenta-rgb: 51,255,102; --cyan-rgb: 0,255,156; --purple-rgb: 31,174,90; --orange-rgb: 255,196,0;
+  --text: #c8ffd8; --text-dim: #6fae84; --text-faint: #2f6b43; --line: #0f3a1f;
+  --on-accent: #001a08;
+  --font-display: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
+}
+/* Outrun Sunset: orange and gold over deep purple. Hot red for warnings. */
+:root[data-theme="outrun"] {
+  --bg-deep: #1a0824; --bg-raised: #2a1038; --bg-term: #10041a; --bg-rgb: 26,8,36;
+  --magenta: #ff6b35; --cyan: #ffc857; --purple: #9d3fd6;
+  --pink: #ff8c61; --orange: #ff3864; --blue: #6a3fd6;
+  --magenta-rgb: 255,107,53; --cyan-rgb: 255,200,87; --purple-rgb: 157,63,214; --orange-rgb: 255,56,100;
+  --text: #fff0e6; --text-dim: #c9a5b8; --text-faint: #7a4a66; --line: #45213f;
+  --on-accent: #1a0824;
+}
+.theme-row .btn { min-width: 0; }
+.card.danger { border-color: rgba(var(--orange-rgb),.45); }
+.card.danger .row { flex-wrap: nowrap; gap: 14px; }
+.card.danger .btn { flex: none; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh;
+  background: var(--bg-deep); color: var(--text);
+  font: 14px/1.55 var(--font-mono);
+  /* no top padding: the sticky header covers the status-bar area itself,
+     so page content can't show through above it on iPhone */
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/* faint CRT scanlines over everything */
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 100;
+  background: repeating-linear-gradient(to bottom, rgba(255,255,255,.025) 0 1px, transparent 1px 3px);
+}
+h1, h2 { font-family: var(--font-display); font-weight: 800; letter-spacing: 1px; margin: 0; }
+h2 { font-size: 13px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--pink); margin-bottom: 10px; }
+button { font: inherit; color: inherit; }
+
+/* ---------- header ---------- */
+header {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background: rgba(var(--bg-rgb),.9); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---------- collapsible sections (tap a heading) ---------- */
+.sec-head { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+.sec-head h2::before, h2.sec-head::before {
+  content: ""; display: inline-block; width: 0; height: 0; margin-right: 8px; vertical-align: middle;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--cyan);
+  transition: transform .2s;
+}
+section.collapsed .sec-head h2::before, section.collapsed h2.sec-head::before { transform: rotate(-90deg); }
+section.collapsed > :not(.sec-head) { display: none !important; } /* beats inline display:grid */
+section.collapsed .sec-head, section.collapsed > h2 { margin-bottom: 0; }
+.sec-head:focus-visible { outline: 1px solid var(--cyan); outline-offset: 4px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .mark { width: 36px; height: 36px; position: relative; flex: none; }
+.brand .mark img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .2s; }
+.brand .mark .busy { opacity: 0; }
+body.busy .brand .mark .idle { opacity: 0; }
+body.busy .brand .mark .busy { opacity: 1; }
+.wordmark {
+  font-family: var(--font-display); font-weight: 800; font-size: 18px; letter-spacing: 2px; padding-right: 2px;
+  background: linear-gradient(90deg, var(--magenta), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.pill {
+  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+  font-family: var(--font-display); font-weight: 600; font-size: 11px; letter-spacing: 1.5px;
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; color: var(--text-dim);
+}
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
+.pill.live { color: var(--cyan); border-color: rgba(var(--cyan-rgb),.4); }
+.pill.live .dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.pill.down { color: var(--orange); border-color: rgba(var(--orange-rgb),.4); }
+.pill.down .dot { background: var(--orange); }
+/* Demo mode: always on screen while the made-up WiFi world is showing. */
+.pill.demo { color: var(--orange); border-color: var(--orange); font-weight: 700; letter-spacing: .12em;
+  box-shadow: 0 0 10px rgba(var(--orange-rgb),.35); }
+/* Network Check-up device sweep running: the board is sending (opt-in). */
+.pill.active { background: transparent; cursor: pointer; color: var(--magenta); border-color: var(--magenta); font-weight: 700; letter-spacing: .12em;
+  box-shadow: 0 0 10px rgba(var(--magenta-rgb),.35); }
+header .pills { display: flex; gap: 6px; align-items: center; }
+
+/* ---------- sunset + horizon grid ---------- */
+.horizon { position: relative; height: 120px; overflow: hidden; isolation: isolate; border-bottom: 1px solid var(--line); }
+.horizon::before {
+  content: ""; position: absolute; left: 50%; bottom: 34px; width: 210px; aspect-ratio: 1;
+  transform: translateX(-50%); border-radius: 50%; z-index: -2; opacity: .4;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 60%, var(--bg-deep) 60% 63%, transparent 63% 70%,
+      var(--bg-deep) 70% 74%, transparent 74% 81%, var(--bg-deep) 81% 86%, transparent 86% 92%, var(--bg-deep) 92% 98%),
+    linear-gradient(to bottom, var(--orange), var(--pink) 45%, var(--magenta) 75%, var(--purple));
+}
+.horizon::after {
+  content: ""; position: absolute; left: -50%; right: -50%; bottom: -6px; height: 90px; z-index: -1;
+  background-image:
+    linear-gradient(to right, rgba(var(--purple-rgb),.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(var(--magenta-rgb),.55) 1px, transparent 1px);
+  background-size: 40px 40px; transform: perspective(200px) rotateX(60deg); transform-origin: center top;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%); mask-image: linear-gradient(to bottom, transparent, #000 40%);
+  animation: grid-run 3s linear infinite;
+}
+@keyframes grid-run { to { background-position: 0 40px; } }
+.horizon .tag {
+  position: absolute; left: 14px; top: 12px; font-size: 12px; color: var(--text-dim);
+}
+.horizon .tag b { color: var(--text); font-weight: 600; }
+
+/* ---------- layout ---------- */
+main { padding: 16px 14px 40px; display: grid; gap: 22px; max-width: 760px; margin: 0 auto; }
+.grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.card {
+  background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; min-width: 0;
+}
+.stat .k { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); }
+.stat .v { font-family: var(--font-display); font-weight: 600; font-size: 20px; color: var(--cyan); text-shadow: 0 0 12px rgba(var(--cyan-rgb),.35); overflow-wrap: anywhere; }
+.stat .s { font-size: 12px; color: var(--text-dim); }
+.stat.accent-m .v { color: var(--magenta); text-shadow: 0 0 12px rgba(var(--magenta-rgb),.35); }
+.stat .v.long { font-size: 14px; line-height: 1.9; }
+
+/* ---------- buttons ---------- */
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  min-height: 42px; padding: 8px 16px; border-radius: 10px; cursor: pointer;
+  font-family: var(--font-display); font-weight: 600; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;
+  border: 1px solid var(--magenta); background: transparent; transition: box-shadow .2s, background .2s;
+}
+.btn:hover, .btn:focus-visible { box-shadow: 0 0 16px rgba(var(--magenta-rgb),.55); outline: none; }
+.btn.primary { border: 0; background: linear-gradient(90deg, var(--magenta), var(--purple)); color: var(--on-accent); }
+.btn.cyan { border-color: var(--cyan); }
+.btn.cyan:hover { box-shadow: 0 0 16px rgba(var(--cyan-rgb),.5); }
+.btn.small { min-height: 34px; padding: 6px 12px; font-size: 11px; }
+.btn[aria-pressed="true"] { background: rgba(var(--cyan-rgb),.12); border-color: var(--cyan); color: var(--cyan); }
+.btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+.muted { color: var(--text-dim); font-size: 12px; }
+.howto { font-size: 13px; margin: 6px 0; }
+.howto summary { cursor: pointer; color: var(--cyan); }
+.howto-item { margin: 8px 0; padding: 6px 8px; border-left: 2px solid var(--line); }
+.howto-item.you { border-left-color: var(--magenta); }
+.howto-item.you > b::after { content: "  ← this phone"; color: var(--magenta); font-weight: normal; font-size: 11px; }
+.howto ol { margin: 4px 0 0; padding-left: 20px; }
+.one-radio { font-size: 12px; color: var(--text-dim); border-left: 2px solid var(--cyan); padding-left: 8px; }
+.one-radio b { color: var(--cyan); font-weight: 600; }
+.net-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.net-picks button { font: inherit; font-size: 12px; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; cursor: pointer; }
+.net-picks button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
+.net-picks button small { color: var(--text-dim); margin-left: 4px; }
+.net-pill { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--text-dim); white-space: nowrap; }
+.net-pill.joined { border-color: var(--cyan); color: var(--cyan); }
+.net-pill.joining { border-color: var(--purple); color: var(--purple); }
+.net-pill.failed { border-color: var(--orange); color: var(--orange); }
+.tabbar .tbadge.on { background: var(--cyan); min-width: 8px; height: 8px; padding: 0; }
+
+/* ---------- tools (placeholders until Stage 2+) ---------- */
+.tool { display: flex; gap: 12px; align-items: center; }
+.tool .t { font-family: var(--font-display); font-weight: 600; font-size: 13px; }
+.chip.trk { border-color: var(--orange); color: var(--orange); }
+.chip.trk.sep { background: rgba(255,138,61,.12); font-weight: 700; }
+.tool .soon { margin-left: auto; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--purple); border: 1px solid rgba(var(--purple-rgb),.5); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+
+/* ---------- live log ---------- */
+.term {
+  height: 260px; overflow-y: auto; margin: 0; padding: 10px 12px;
+  background: var(--bg-term); border: 1px solid var(--line); border-radius: var(--radius);
+  font: 12px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-word;
+}
+.term .ln { display: block; }
+.term .ts { color: var(--text-faint); }
+.term .tg { color: var(--purple); }
+.term .lv-info { color: var(--text); }
+.term .lv-warn { color: var(--orange); }
+.term .lv-error { color: var(--magenta); font-weight: 600; }
+.term .lv-debug { color: var(--text-dim); }
+.term .lv-local { color: var(--cyan); }
+
+/* ---------- bottom tab bar ---------- */
+body.tabs main section[data-tab]:not(.tab-on) { display: none; }
+body.tabs footer { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+  display: grid; grid-template-columns: repeat(6, 1fr);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  background: rgba(var(--bg-rgb),.94); backdrop-filter: blur(8px);
+  border-top: 1px solid var(--line);
+}
+.tabbar button {
+  display: grid; justify-items: center; gap: 2px; padding: 6px 0; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text-dim); font-size: 9.5px; letter-spacing: .5px; text-transform: uppercase;
+  -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+.tabbar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar button[aria-current="page"] { color: var(--cyan); background: rgba(var(--cyan-rgb),.08); }
+.tabbar button[aria-current="page"] svg { filter: drop-shadow(0 0 4px rgba(var(--cyan-rgb),.7)); }
+.tabbar button:focus-visible { outline: 1px solid var(--cyan); }
+
+/* ---------- connecting overlay with the animated loader ---------- */
+#overlay {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; text-align: center;
+  background: rgba(var(--bg-rgb),.92); transition: opacity .3s;
+}
+#overlay[hidden] { display: none; }
+#overlay img { width: 132px; height: 132px; }
+#overlay .t { font-family: var(--font-display); font-weight: 600; letter-spacing: 2px; margin-top: 14px; }
+#overlay .s { color: var(--text-dim); font-size: 12px; margin-top: 6px; max-width: 280px; }
+
+/* ---------- WiFi scan ---------- */
+.scan-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.scan-loader { width: 42px; height: 42px; display: none; }
+.scanning .scan-loader { display: block; }
+.toggle { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-dim); cursor: pointer; }
+.toggle input { accent-color: var(--magenta); width: 18px; height: 18px; margin: 1px 0 0; flex: none; }
+.toggle b { color: var(--text); font-weight: 600; }
+.mode-tag { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; border-radius: 999px; padding: 1px 8px; border: 1px solid rgba(var(--cyan-rgb),.4); color: var(--cyan); }
+.mode-tag.active { border-color: rgba(var(--orange-rgb),.5); color: var(--orange); }
+
+.chart { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; align-items: end; height: 120px; margin-top: 4px; }
+.chart .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; min-width: 0; }
+.chart .n { font-size: 10px; color: var(--text-dim); }
+.chart .bar { width: 100%; border-radius: 3px 3px 0 0; min-height: 2px; background: linear-gradient(to top, var(--purple), var(--magenta)); box-shadow: 0 0 8px rgba(var(--magenta-rgb),.35); transition: height .4s; }
+.chart .bar.calm { background: linear-gradient(to top, var(--blue), var(--cyan)); box-shadow: 0 0 8px rgba(var(--cyan-rgb),.3); }
+.store-bar { height: 8px; border-radius: 4px; background: rgba(var(--cyan-rgb),.12); overflow: hidden; }
+.store-bar span { display: block; height: 100%; width: 0; background: linear-gradient(to right, var(--cyan), var(--magenta)); transition: width .4s; }
+.chart .ch { font-size: 10px; color: var(--text-dim); font-family: var(--font-display); }
+
+.aps { display: grid; gap: 8px; }
+.ap { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+.ap .ssid { font-weight: 600; overflow-wrap: anywhere; }
+.ap .ssid.hidden { color: var(--text-dim); font-style: italic; font-weight: 400; }
+.ap .meta { grid-column: 1 / -1; font-size: 11px; color: var(--text-dim); overflow-wrap: anywhere; }
+.ap .vendor { color: var(--pink); }
+.ap .sig { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--cyan); white-space: nowrap; }
+.bars { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; }
+.bars i { width: 4px; background: var(--line); border-radius: 1px; }
+.bars i:nth-child(1) { height: 25%; } .bars i:nth-child(2) { height: 50%; } .bars i:nth-child(3) { height: 75%; } .bars i:nth-child(4) { height: 100%; }
+.bars i.on { background: var(--cyan); box-shadow: 0 0 5px rgba(var(--cyan-rgb),.6); }
+.badge { font-size: 10px; letter-spacing: .5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; color: var(--text-dim); }
+.badge.open, .badge.wep { color: var(--orange); border-color: rgba(var(--orange-rgb),.5); }
+
+/* ---------- learning layer: (i) buttons + explanation sheet ---------- */
+.info {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 5px; padding: 0;
+  border-radius: 50%; border: 1px solid rgba(var(--cyan-rgb),.5); background: transparent; color: var(--cyan);
+  font: italic 600 11px/1 Georgia, serif; cursor: pointer; vertical-align: middle; flex: none;
+}
+.info:hover, .info:focus-visible { background: rgba(var(--cyan-rgb),.15); outline: none; box-shadow: 0 0 8px rgba(var(--cyan-rgb),.5); }
+[data-learn]:not(.info) { cursor: help; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--text-dim); margin-bottom: 8px; }
+.legend span { display: inline-flex; align-items: center; }
+#learn-sheet, #inspect-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 95; max-width: 760px; margin: 0 auto;
+  background: var(--bg-raised); border: 1px solid var(--cyan); border-bottom: 0; border-radius: 16px 16px 0 0;
+  padding: 16px 18px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(var(--cyan-rgb),.2);
+  transform: translateY(110%); transition: transform .25s ease;
+}
+#learn-sheet.open, #inspect-sheet.open { transform: none; }
+#learn-sheet h3, #inspect-sheet h3 { font-family: var(--font-display); font-size: 15px; letter-spacing: 1px; margin: 0 0 8px; color: var(--cyan); }
+#learn-sheet p { margin: 0 0 8px; }
+#learn-sheet .why { color: var(--text-dim); }
+#learn-sheet .why b { color: var(--pink); font-weight: 600; }
+#learn-sheet .close, #inspect-sheet .close { position: absolute; right: 10px; top: 8px; }
+#inspect-sheet { z-index: 94; max-height: 78vh; overflow-y: auto; border-color: var(--magenta); }
+#inspect-sheet h3 { padding-right: 80px; overflow-wrap: anywhere; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 8px 0 0; font-size: 13px; }
+.kv dt { color: var(--text-dim); display: inline-flex; align-items: center; }
+.kv dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.kv dd.good { color: var(--cyan); } .kv dd.bad { color: var(--orange); }
+.ap.tap, .group-head.tap { cursor: pointer; }
+.group-head { margin: 10px 2px 0; font-family: var(--font-display); font-size: 12px; letter-spacing: 1px; color: var(--cyan); overflow-wrap: anywhere; }
+.group-head:first-child { margin-top: 0; }
+.group-head .muted { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0; }
+.ap .probed { grid-column: 1 / -1; font-size: 12px; }
+.ap .probed b { color: var(--cyan); font-weight: 400; }
+.chip { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; margin: 2px 4px 0 0; font-size: 11px; color: var(--text); }
+.ap .ago { color: var(--text-faint); }
+
+/* ---------- signal words, nicknames, search/sort/filter (Stage 4b) ---------- */
+.sig .q { font-size: 11px; letter-spacing: .5px; text-transform: uppercase; }
+.sig .dbm { color: var(--text-dim); font-size: 11px; }
+.ap .sig.weak { color: var(--orange); }
+.sig.weak .bars i.on { background: var(--orange); box-shadow: 0 0 5px rgba(var(--orange-rgb),.6); }
+#learn-sheet { z-index: 97; } /* above the Hunt screen, whose (i) opens it */
+.nick { color: var(--cyan); }
+.nick::before { content: "★ "; color: var(--magenta); }
+.tools-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.tools-row .sel { min-height: 38px; flex: 1 1 130px; min-width: 0; }
+input.inp {
+  min-height: 38px; padding: 6px 10px; border-radius: 10px; background: var(--bg-deep); color: var(--text);
+  border: 1px solid var(--line); font: 16px var(--font-mono); min-width: 0; flex: 1 1 160px; /* 16px: iOS won't zoom in */
+}
+input.inp:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 8px rgba(var(--cyan-rgb),.35); }
+input.inp::placeholder { color: var(--text-faint); }
+#ins-actions { display: grid; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+#ins-actions .row { flex-wrap: nowrap; }
+#ins-actions .k { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); display: flex; align-items: center; }
+#ins-hunt { width: 100%; }
+
+/* ---------- monitor mode + alerts (Stage 5) ---------- */
+.detectors { display: flex; flex-wrap: wrap; }
+.detectors .chip { cursor: help; }
+.demo-row { margin-top: 10px; gap: 8px; flex-wrap: nowrap; align-items: center; }
+.demo-row .sel { min-height: 34px; flex: 1 1 auto; min-width: 0; }
+.alert { border-left: 3px solid var(--line); cursor: pointer; }
+.alert.sev-high { border-left-color: var(--orange); }
+.alert.sev-warn { border-left-color: var(--magenta); }
+.alert.sev-info { border-left-color: var(--cyan); }
+.alert.unread .ssid::after { content: " NEW"; font-size: 10px; letter-spacing: 1px; color: var(--orange); }
+.alert .note { grid-column: 1 / -1; font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
+.sevtag { align-self: start; justify-self: end; display: inline-block; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; border-radius: 999px; padding: 1px 8px; border: 1px solid currentColor; }
+/* Alerts: sev-high / sev-warn / sev-info. Never a bare "info" class: that is the round (i) button. */
+.sevtag.sev-warn { color: var(--magenta); }
+/* Check-up rows: sev-* (".info" alone is the (i) button's class) */
+.sevtag.sev-high { color: var(--orange); } .sevtag.sev-medium { color: var(--magenta); } .sevtag.sev-low { color: var(--pink); }
+.sevtag.sev-info { color: var(--cyan); } .sevtag.sev-ok { color: var(--text-dim); border-color: var(--line); }
+/* Network Check-up report card */
+.chk-head { display: flex; gap: 14px; align-items: center; }
+.chk-grade { font-family: var(--font-display); font-size: 40px; line-height: 1; min-width: 1.2em; text-align: center; color: var(--cyan); text-shadow: 0 0 12px rgba(var(--cyan-rgb), .5); }
+.chk-grade.g-C, .chk-grade.g-B { color: var(--magenta); text-shadow: 0 0 12px rgba(var(--magenta-rgb), .5); }
+.chk-grade.g-D, .chk-grade.g-F { color: var(--orange); text-shadow: 0 0 12px rgba(var(--orange-rgb), .5); }
+.chk-rows { display: grid; gap: 8px; }
+.chk-dev { display: grid; gap: 6px; }
+.chk-dev .chk-port { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.chk-dev .chk-said { display: grid; gap: 2px; margin-left: 4px; padding-left: 8px; border-left: 2px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+.chk-dev .dgrade { font-family: var(--font-display); font-size: 20px; line-height: 1; color: var(--cyan); }
+.chk-dev .dgrade.g-B, .chk-dev .dgrade.g-C { color: var(--magenta); } .chk-dev .dgrade.g-D { color: var(--orange); }
+.chk-gate { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; }
+.chk-warn { border: 1px solid var(--orange); border-radius: var(--radius); padding: 8px 10px; font-size: 13px; }
+#finding-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 94; max-width: 760px; margin: 0 auto; max-height: 82vh; overflow-y: auto;
+  background: var(--bg-raised); border: 1px solid var(--orange); border-bottom: 0; border-radius: 16px 16px 0 0;
+  padding: 16px 18px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(var(--orange-rgb),.2);
+  transform: translateY(110%); transition: transform .25s ease;
+}
+#finding-sheet.open { transform: none; }
+#finding-sheet h3 { font-family: var(--font-display); font-size: 15px; letter-spacing: 1px; margin: 0 0 6px; color: var(--orange); padding-right: 80px; overflow-wrap: anywhere; }
+#finding-sheet .close { position: absolute; right: 10px; top: 8px; }
+.explain h4 { font-family: var(--font-display); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--pink); margin: 14px 0 4px; }
+.explain p { margin: 0; }
+.explain p.frames { font-size: 12px; color: var(--text-dim); }
+#fd-actions { display: grid; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+#toast {
+  position: fixed; left: 10px; right: 10px; top: calc(64px + env(safe-area-inset-top)); z-index: 93; max-width: 740px; margin: 0 auto;
+  display: grid; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 12px; cursor: pointer;
+  background: var(--bg-raised); border: 1px solid var(--orange); color: var(--text);
+  box-shadow: 0 0 24px rgba(var(--orange-rgb),.45); animation: toast-in .25s ease;
+}
+#toast b { font-family: var(--font-display); font-size: 13px; letter-spacing: 1px; color: var(--orange); }
+#toast span { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
+@keyframes toast-in { from { transform: translateY(-20px); opacity: 0; } }
+#notice {
+  position: fixed; left: 10px; right: 10px; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 92; max-width: 740px; margin: 0 auto;
+  display: grid; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 12px; cursor: pointer;
+  background: var(--bg-raised); border: 1px solid var(--cyan); color: var(--text);
+  box-shadow: 0 0 18px rgba(var(--cyan-rgb),.35); animation: toast-in .25s ease;
+}
+#notice b { font-family: var(--font-display); font-size: 12px; letter-spacing: 1px; color: var(--cyan); }
+#notice span { font-size: 13px; overflow-wrap: anywhere; }
+.tabbar button { position: relative; }
+.tbadge {
+  position: absolute; top: 2px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  background: var(--orange); color: var(--bg-deep); font: 700 10px/16px var(--font-mono); letter-spacing: 0;
+}
+.trow { display: flex; align-items: center; gap: 10px; }
+.trow .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.trow .t small { display: block; color: var(--text-dim); font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { #toast, #notice { animation: none; } }
+/* ---------- Hunt mode: full-screen signal meter ---------- */
+#hunt {
+  position: fixed; inset: 0; z-index: 96; display: flex; flex-direction: column; align-items: center; text-align: center;
+  gap: 10px; padding: calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
+  background: var(--bg-deep); overflow-y: auto;
+}
+#hunt[hidden] { display: none; }
+/* Export shown inside the app (iPhone home-screen fallback). */
+#expview { position: fixed; inset: 0; z-index: 97; display: flex; flex-direction: column; gap: 10px;
+  padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); background: var(--bg-deep); }
+#expview[hidden] { display: none; }
+/* Findings report: built on the phone from the JSON export. */
+#report { position: fixed; inset: 0; z-index: 97; overflow-y: auto; background: var(--bg-deep);
+  padding: calc(12px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom)); }
+#report[hidden] { display: none; }
+#report .rp-bar { position: sticky; top: 0; display: flex; gap: 8px; align-items: center; padding: 6px 0 10px; background: var(--bg-deep); z-index: 1; }
+#report .rp-doc { max-width: 760px; margin: 0 auto; font-size: 13px; }
+#report h1 { font-family: var(--font-display); font-size: 18px; letter-spacing: 1px; color: var(--cyan); margin: 4px 0 2px; }
+#report h2 { font-family: var(--font-display); font-size: 13px; letter-spacing: 1px; color: var(--magenta); margin: 18px 0 6px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+#report .rp-meta { color: var(--text-dim); font-size: 12px; }
+#report .rp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
+#report .rp-tile { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+#report .rp-tile b { display: block; font-size: 20px; font-family: var(--font-display); }
+#report .rp-tile span { color: var(--text-dim); font-size: 11px; }
+#report table { width: 100%; border-collapse: collapse; font-size: 12px; }
+#report th, #report td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+#report th { color: var(--text-dim); font-weight: normal; }
+#report .mono { font-family: var(--font-mono); font-size: 11px; }
+#report .sev3 { color: var(--magenta); font-weight: bold; } #report .sev2 { color: var(--orange); } #report .sev1 { color: var(--text-dim); }
+#report .rp-note { color: var(--text-dim); font-size: 12px; margin: 4px 0; }
+@media print {
+  /* Only the report: no app, no CRT scanline layer (body::after, which
+     printed as black stripes over the report on iPhone, 2026-12-15), no
+     dark page. Plain fonts: the display/mono fonts print 0 as a slashed Ø. */
+  body > *:not(#report) { display: none !important; }
+  html, body { background: #fff !important; color: #000; min-height: 0; padding: 0; }
+  body::before, body::after { display: none !important; content: none !important; }
+  #report, #report * { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif !important; text-shadow: none !important; box-shadow: none !important; }
+  #report .rp-tile b { font-variant-numeric: normal; }
+  #report { position: static; overflow: visible; padding: 0; background: #fff; color: #000; }
+  #report .rp-bar { display: none; }
+  #report h1, #report h2, #report .sev3, #report .sev2 { color: #000; }
+  #report th, #report td, #report .rp-tile, #report h2 { border-color: #bbb; }
+  #report .rp-meta, #report .rp-note, #report th, #report .rp-tile span, #report .sev1 { color: #444; }
+  #report tr { break-inside: avoid; }
+}
+#expview textarea { flex: 1; width: 100%; resize: none; font: 11px/1.4 var(--font-mono, monospace); color: var(--text);
+  background: var(--bg-term); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+#hunt .hd { width: 100%; max-width: 520px; display: flex; align-items: center; gap: 10px; }
+#hunt .hd h3 { flex: 1; margin: 0; text-align: left; font-family: var(--font-display); font-size: 15px; letter-spacing: 1px; color: var(--cyan); overflow-wrap: anywhere; }
+#hunt .sub { color: var(--text-dim); font-size: 12px; max-width: 520px; overflow-wrap: anywhere; }
+#hunt .dial { position: relative; width: min(78vw, 320px); aspect-ratio: 1; margin: 8px 0; }
+#hunt .dial svg { width: 100%; height: 100%; transform: rotate(135deg); }
+#hunt .dial .track { fill: none; stroke: var(--line); stroke-width: 10; stroke-linecap: round; }
+#hunt .dial .arc { fill: none; stroke: var(--cyan); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .25s, stroke .25s; }
+#hunt .dial .best { fill: none; stroke: var(--magenta); stroke-width: 16; }
+#hunt .read { position: absolute; inset: 0; display: grid; place-content: center; gap: 2px; }
+#hunt .num { font-family: var(--font-display); font-weight: 800; font-size: clamp(48px, 18vw, 84px); line-height: 1; color: var(--cyan);
+  text-shadow: 0 0 18px rgba(var(--cyan-rgb),.5); font-variant-numeric: tabular-nums; }
+#hunt .unit { color: var(--text-dim); font-size: 12px; }
+#hunt .word { font-family: var(--font-display); font-weight: 600; font-size: 18px; letter-spacing: 3px; text-transform: uppercase; color: var(--pink); }
+#hunt.stale .num, #hunt.stale .arc { opacity: .35; }
+#hunt .trend { font-family: var(--font-display); font-weight: 600; letter-spacing: 2px; text-transform: uppercase; min-height: 22px; }
+#hunt .trend.up { color: var(--cyan); } #hunt .trend.down { color: var(--orange); }
+#hunt .spark { width: 100%; max-width: 520px; height: 70px; }
+#hunt .mini { width: 100%; max-width: 520px; }
+#hunt .tip { color: var(--text-dim); font-size: 12px; max-width: 420px; }
+
+/* ---------- packet monitor ---------- */
+.mon-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+select.sel {
+  min-height: 42px; padding: 6px 10px; border-radius: 10px; background: var(--bg-deep); color: var(--text);
+  border: 1px solid var(--line); font: 12px var(--font-mono);
+}
+.big { display: flex; align-items: baseline; gap: 8px; }
+.big .v { font-family: var(--font-display); font-weight: 800; font-size: 34px; color: var(--cyan); text-shadow: 0 0 14px rgba(var(--cyan-rgb),.45); }
+.spark { display: flex; align-items: flex-end; gap: 1px; height: 46px; margin-top: 6px; }
+.spark i { flex: 1; min-height: 1px; background: linear-gradient(to top, var(--purple), var(--cyan)); opacity: .85; border-radius: 1px 1px 0 0; }
+.mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.mini .k { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); display: flex; align-items: center; }
+.mini .v { font-family: var(--font-display); font-weight: 600; font-size: 16px; }
+.types { display: grid; gap: 6px; }
+.trow { display: grid; grid-template-columns: 118px 1fr 44px; gap: 8px; align-items: center; font-size: 12px; }
+.trow .lbl { display: flex; align-items: center; white-space: nowrap; }
+.trow .track { height: 10px; background: var(--bg-term); border-radius: 5px; overflow: hidden; border: 1px solid var(--line); }
+.trow .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--purple), var(--magenta)); transition: width .4s; }
+.trow .num { text-align: right; color: var(--cyan); font-variant-numeric: tabular-nums; }
+.trow.warn .fill { background: linear-gradient(90deg, var(--orange), var(--magenta)); }
+.trow.warn.hot .num { color: var(--orange); font-weight: 700; }
+
+/* ---------- default hotspot password: the board is locked ---------- */
+#lock {
+  position: fixed; inset: 0; z-index: 80; overflow-y: auto; display: grid; place-items: center;
+  padding: 24px 16px; background: rgba(var(--bg-rgb),.97);
+}
+#lock[hidden] { display: none; }
+#lock .box { width: 100%; max-width: 420px; display: grid; gap: 12px; }
+#lock h2 { margin: 0; font-family: var(--font-display); letter-spacing: 1px; color: var(--orange); font-size: 18px; }
+#lock ol { margin: 0; padding-left: 20px; font-size: 13px; color: var(--text-dim); display: grid; gap: 4px; }
+#lock form { display: grid; gap: 10px; }
+.pass-row { display: flex; gap: 8px; align-items: center; }
+.pass-row .inp { flex: 1 1 auto; min-width: 0; }
+.pass-state { font-family: var(--font-mono); font-size: 12px; }
+.pass-state.def { color: var(--orange); }
+.pass-state.own { color: var(--cyan); }
+
+footer { text-align: center; color: var(--text-dim); font-size: 11px; padding: 0 14px 26px; }
+
+/* ---------- boot screen ----------
+   Plays once per browser session, right after the phone joins the
+   hotspot: hex "packet rain" in the theme's colours falls onto a
+   synthwave horizon, the 5x5 DeadPixel mark locks in pixel by pixel, its
+   centre pixel dies, then the wordmark tears in. Drawn on one <canvas>
+   (no images, no fonts beyond the page's own), about 2.8 s, tap to skip.
+   It never waits for the board: app.js connects underneath it. Skipped
+   entirely with reduce motion. The element removes itself when done. */
+#boot {
+  position: fixed; inset: 0; z-index: 100; background: var(--bg-term);
+  transition: opacity .35s; cursor: pointer; overflow: hidden;
+}
+#boot.out { opacity: 0; pointer-events: none; }
+#boot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#boot .wm {
+  position: absolute; left: 0; right: 0; top: calc(50% + min(21vw, 95px) + 26px); text-align: center;
+  font: 800 clamp(26px, 8.4vw, 40px)/1 var(--font-display); letter-spacing: .14em; padding-left: .14em;
+  background: linear-gradient(90deg, var(--magenta), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  opacity: 0; animation: boot-tear .7s steps(1) 1.45s forwards;
+}
+#boot .wm::before, #boot .wm::after {
+  content: attr(data-t); position: absolute; inset: 0; padding-left: inherit; -webkit-background-clip: text; background-clip: text;
+  mix-blend-mode: screen; opacity: 0; animation: boot-ghost .7s steps(1) 1.45s;
+}
+#boot .wm::before { background-image: linear-gradient(var(--magenta), var(--magenta)); }
+#boot .wm::after { background-image: linear-gradient(var(--cyan), var(--cyan)); animation-direction: reverse; }
+#boot .tag {
+  position: absolute; left: 0; right: 0; top: calc(50% + min(21vw, 95px) + 76px); text-align: center;
+  font: 12px var(--font-mono); letter-spacing: .3em; color: var(--text-dim); opacity: 0; animation: boot-in .4s 1.95s forwards;
+}
+#boot .skip { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); text-align: center; font: 10px var(--font-mono); letter-spacing: .25em; color: var(--text-faint); }
+@keyframes boot-tear {
+  0%   { opacity: 1; clip-path: inset(0 0 62% 0); transform: translateX(-9px); }
+  12%  { clip-path: inset(40% 0 0 0); transform: translateX(7px); }
+  24%  { clip-path: inset(0 0 30% 0); transform: translateX(-4px) skewX(-8deg); }
+  36%  { clip-path: inset(55% 0 10% 0); transform: translateX(12px); }
+  48%  { clip-path: inset(0); transform: translateX(-2px); }
+  60%  { clip-path: inset(20% 0 45% 0); transform: translateX(5px); }
+  72%, 100% { opacity: 1; clip-path: inset(0); transform: none; }
+}
+@keyframes boot-ghost {
+  0%  { opacity: .9; transform: translate(-6px, 1px); }
+  25% { opacity: .7; transform: translate(4px, -2px); }
+  50% { opacity: .8; transform: translate(-3px, 0); }
+  75% { opacity: .4; transform: translate(2px, 1px); }
+  100% { opacity: 0; }
+}
+@keyframes boot-in { to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<!-- Boot screen (see the CSS above). Decorative: screen readers skip it. -->
+<div id="boot" aria-hidden="true" hidden>
+  <canvas></canvas>
+  <div class="wm" data-t="DEADPIXEL">DEADPIXEL</div>
+  <div class="tag">PASSIVE RECON · LISTENING</div>
+  <div class="skip">TAP TO SKIP</div>
+</div>
+<script>
+(() => {
+  const el = document.getElementById("boot");
+  try {
+    if (sessionStorage.getItem("dp.boot") ||
+        document.documentElement.dataset.motion === "reduce" ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches) { el.remove(); return; }
+    sessionStorage.setItem("dp.boot", "1");
+  } catch (e) { el.remove(); return; }
+  el.hidden = false;
+  const cv = el.querySelector("canvas"), g = cv.getContext("2d");
+  const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue("--" + n).trim();
+  // The mark's six colours, in the order its diagonals use them.
+  const P = ["magenta", "blue", "orange", "pink", "purple", "cyan"].map(v);
+  const BG = v("bg-term"), TXT = v("text"), CY = v("cyan"), MG = v("magenta"), PU = v("purple");
+  const GLYPHS = "0123456789ABCDEF0123456789ABCDEF:.■";
+  const dpr = Math.min(devicePixelRatio || 1, 2), FS = 15;
+  let W, H, cols, rows, drops, grid, cells, raf, t0, done = false;
+  const pick = () => GLYPHS[(Math.random() * GLYPHS.length) | 0];
+  function size() {
+    W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cols = Math.ceil(W / FS); rows = Math.ceil(H / FS) + 1;
+    grid = Array.from({ length: cols * rows }, pick);
+    drops = Array.from({ length: cols }, () => ({ y: Math.random() * rows * 1.1 - rows * .3, sp: 14 + Math.random() * 22, len: 6 + (Math.random() * 14 | 0) }));
+    // 5x5 mark: same proportions as img/mark.svg (pitch 86.4, cell 70.4).
+    const M = Math.min(W * .42, 190), p = M / 4.815, c = p * 70.4 / 86.4, x0 = (W - M) / 2, y0 = H / 2 - M * .62;
+    cells = [];
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 5; k++) cells.push({
+      x: x0 + k * p, y: y0 + r * p, c, col: P[(k - r + 30) % 6], dead: r === 2 && k === 2,
+      at: 450 + Math.random() * 750 + (r === 2 && k === 2 ? 300 : 0),
+    });
+  }
+  function rr(x, y, s, col) {
+    g.fillStyle = col; g.beginPath();
+    g.roundRect ? g.roundRect(x, y, s, s, s * .16) : g.rect(x, y, s, s); g.fill();
+  }
+  function horizon(t) {
+    const hy = H * .74, n = 9, ph = (t / 900) % 1;
+    g.strokeStyle = PU; g.lineWidth = 1; g.globalAlpha = .5; g.beginPath();
+    for (let i = 0; i < n; i++) { const y = hy + (H - hy) * ((i + ph) / n) ** 2; g.moveTo(0, y); g.lineTo(W, y); }
+    for (let i = -10; i <= 10; i++) { g.moveTo(W / 2 + i * 8, hy); g.lineTo(W / 2 + i * W * .16, H); }
+    g.stroke();
+    const sky = g.createLinearGradient(0, hy - 40, 0, hy);
+    sky.addColorStop(0, "transparent"); sky.addColorStop(1, MG); g.globalAlpha = .25; g.fillStyle = sky; g.fillRect(0, hy - 40, W, 40);
+    g.globalAlpha = 1;
+  }
+  function frame(now) {
+    if (done) return;
+    t0 ??= now;
+    const t = now - t0, dt = Math.min(50, now - (frame.last || now)) / 1000; frame.last = now;
+    g.fillStyle = BG; g.fillRect(0, 0, W, H);
+    horizon(t);
+    // Packet rain: fades out once the mark has formed.
+    const rainA = Math.max(0, Math.min(1, (2000 - t) / 600));
+    if (rainA > 0) {
+      g.font = `${FS - 2}px ${v("font-mono")}`; g.textBaseline = "top";
+      for (let i = 0; i < 6; i++) grid[(Math.random() * grid.length) | 0] = pick();
+      drops.forEach((d, x) => {
+        d.y += d.sp * dt;
+        if (d.y - d.len > rows) { d.y = -Math.random() * 6; d.len = 6 + (Math.random() * 14 | 0); }
+        const head = d.y | 0;
+        for (let j = 0; j < d.len; j++) {
+          const y = head - j; if (y < 0 || y >= rows) continue;
+          g.globalAlpha = rainA * (j ? (1 - j / d.len) * .85 : 1);
+          g.fillStyle = j === 0 ? TXT : j < 3 ? CY : (x + y) % 3 ? MG : PU;
+          g.fillText(grid[y * cols + x], x * FS + 2, y * FS);
+        }
+      });
+      g.globalAlpha = 1;
+    }
+    // The mark: each pixel flickers on, then settles; the centre one dies.
+    for (const q of cells) {
+      const a = t - q.at; if (a < 0) continue;
+      if (a < 160 && Math.random() < .45) continue;
+      let col = q.col;
+      if (q.dead) {
+        if (a > 520) { rr(q.x, q.y, q.c, BG); g.strokeStyle = PU; g.globalAlpha = .6; g.lineWidth = 1; g.stroke(); g.globalAlpha = 1; continue; }
+        col = a > 300 && Math.random() < .5 ? BG : TXT;
+      }
+      const j = a < 400 ? (Math.random() - .5) * q.c * .25 : 0, o = q.c * .057;
+      g.globalAlpha = .5; rr(q.x - o + j, q.y - o, q.c, P[0]); rr(q.x + o - j, q.y + o, q.c, P[5]);
+      g.globalAlpha = 1; rr(q.x, q.y, q.c, col);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function end() {
+    if (done) return; done = true; cancelAnimationFrame(raf);
+    el.classList.add("out"); setTimeout(() => el.remove(), 400);
+  }
+  size(); addEventListener("resize", size);
+  el.addEventListener("pointerdown", end); addEventListener("keydown", end, { once: true });
+  raf = requestAnimationFrame(frame);
+  setTimeout(end, 2800);
+})();
+</script>
+<header>
+  <div class="brand">
+    <span class="mark" aria-hidden="true">
+      <img class="idle" src="/img/mark.svg" alt="">
+      <img class="busy" src="/img/loader.svg" alt="">
+    </span>
+    <span class="wordmark">DEADPIXEL</span>
+  </div>
+  <span class="pills">
+    <span id="demo-pill" class="pill demo" hidden title="Demo mode: every network shown is made up">DEMO</span>
+    <button id="active-pill" class="pill active" hidden data-learn="chk_active" title="The Network Check-up is sending questions on your network">ACTIVE</button>
+    <span id="conn" class="pill"><span class="dot"></span><span id="conn-text">CONNECTING</span></span>
+  </span>
+</header>
+
+<div class="horizon" aria-hidden="true">
+  <div class="tag"><b id="h-target">—</b> · <span id="h-version">—</span></div>
+</div>
+
+<!-- Covers everything while the hotspot runs on the shipped password
+     (hello: locked). The board refuses every other command until then. -->
+<div id="lock" hidden>
+  <div class="box card">
+    <h2>SET YOUR OWN PASSWORD</h2>
+    <div class="muted">Every board starts with the password <b>deadpixel</b>, and anyone can look it up. So the board stays locked until you pick your own.</div>
+    <ol>
+      <li>Type a new password below (8+ characters).</li>
+      <li>The board restarts. Your phone drops off.</li>
+      <li>Join <b id="lock-ssid">the DeadPixel WiFi</b> again with your new password.</li>
+    </ol>
+    <div class="muted"><b>Tip:</b> do this at home, not somewhere crowded. Until you do, anyone nearby with the public password could get in first or watch you set it.</div>
+    <form id="lock-form" autocomplete="off">
+      <div class="pass-row">
+        <input class="inp" id="lock-in" type="password" minlength="8" maxlength="63" placeholder="New password" aria-label="New hotspot password" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+        <button class="btn small cyan" type="button" id="lock-show" aria-pressed="false">Show</button>
+      </div>
+      <input class="inp" id="lock-in2" type="password" minlength="8" maxlength="63" placeholder="Type it again" aria-label="New hotspot password again" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+      <button class="btn primary" type="submit" id="lock-save">Save and restart</button>
+    </form>
+    <div class="muted" id="lock-msg">Forgot it later? Hold BOOT on the board for 5 s. That goes back to deadpixel and locks it again.</div>
+  </div>
+</div>
+
+<main>
+  <section data-tab="settings" aria-labelledby="h-tel">
+    <h2 id="h-tel">Telemetry</h2>
+    <div class="grid">
+      <div class="card stat"><div class="k">Uptime<button class="info" data-learn="uptime" aria-label="What is ">i</button></div><div class="v" id="t-uptime">—</div><div class="s"><span id="t-reset">&nbsp;</span><button class="info" data-learn="last_restart" aria-label="What is ">i</button></div></div>
+      <div class="card stat accent-m"><div class="k">Free memory<button class="info" data-learn="heap" aria-label="What is ">i</button></div><div class="v" id="t-heap">—</div><div class="s" id="t-heapmin">&nbsp;</div></div>
+      <div class="card stat"><div class="k">Phones<button class="info" data-learn="phones" aria-label="What is ">i</button></div><div class="v" id="t-clients">—</div><div class="s" id="t-stations">&nbsp;</div></div>
+      <div class="card stat accent-m"><div class="k">Chip<button class="info" data-learn="chip" aria-label="What is ">i</button></div><div class="v long" id="t-chip">—</div><div class="s" id="t-mac">&nbsp;</div></div>
+    </div>
+  </section>
+
+  <section data-tab="scan" aria-labelledby="h-scan" id="scan">
+    <h2 id="h-scan">WiFi scan<button class="info" data-learn="scan_passive" aria-label="What is ">i</button></h2>
+    <div class="card" style="display:grid;gap:12px">
+      <div class="scan-head">
+        <button class="btn primary" id="btn-scan">Scan</button>
+        <img class="scan-loader" src="/img/loader.svg" alt="Scanning">
+        <span class="muted" id="scan-status">No scan yet.</span>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="scan-active">
+        <span><b>Active scan</b><button class="info" data-learn="scan_active" aria-label="What is ">i</button> (optional). Off = <b>passive</b>: only listens, sends nothing. On = also asks "who's there?" like any phone. A bit faster, finds a few more.</span>
+      </label>
+    </div>
+  </section>
+
+  <section data-tab="scan" aria-labelledby="h-chan">
+    <h2 id="h-chan">Channel occupancy · 2.4 GHz<button class="info" data-learn="occupancy" aria-label="What is ">i</button><button class="info" data-learn="channel" aria-label="What is ">i</button></h2>
+    <div class="card">
+      <div class="chart" id="chart"></div>
+      <div class="muted" style="margin-top:8px">Taller bar = more crowded (overlap and loudness count). Number = networks on that channel. Live traffic: Monitor tab.</div>
+    </div>
+  </section>
+
+  <section data-tab="scan" aria-labelledby="h-aps">
+    <h2 id="h-aps">Access points <span class="muted" id="ap-count"></span></h2>
+    <div class="legend" aria-label="What the fields mean">
+      <span>Name<button class="info" data-learn="ssid" aria-label="What is ">i</button></span>
+      <span>Hidden<button class="info" data-learn="hidden" aria-label="What is ">i</button></span>
+      <span>BSSID<button class="info" data-learn="bssid" aria-label="What is ">i</button></span>
+      <span>Vendor<button class="info" data-learn="vendor" aria-label="What is ">i</button></span>
+      <span>Randomized<button class="info" data-learn="randomized" aria-label="What is ">i</button></span>
+      <span>Channel<button class="info" data-learn="channel" aria-label="What is ">i</button></span>
+      <span>Signal<button class="info" data-learn="rssi" aria-label="What is ">i</button></span>
+      <span>Security<button class="info" data-learn="security" aria-label="What is ">i</button></span>
+      <span>802.11 modes<button class="info" data-learn="phy" aria-label="What is ">i</button></span>
+    </div>
+    <div class="tools-row">
+      <input class="inp" id="ap-q" type="search" placeholder="Search name, vendor, MAC" aria-label="Search networks" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <select class="sel" id="ap-sort" aria-label="Sort networks">
+        <option value="signal">Strongest first</option>
+        <option value="name">Name A–Z</option>
+        <option value="channel">By channel</option>
+      </select>
+      <select class="sel" id="ap-filter" aria-label="Show only">
+        <option value="all">All networks</option>
+        <option value="weak">Open or WEP only</option>
+        <option value="hidden">Hidden only</option>
+        <option value="named">Nicknamed only</option>
+      </select>
+      <button class="info" data-learn="search_filter" aria-label="What is ">i</button>
+    </div>
+    <div class="aps" id="aps"><div class="card muted">Run a scan to list nearby networks.</div></div>
+  </section>
+
+  <section data-tab="monitor" aria-labelledby="h-mm" id="mm">
+    <h2 id="h-mm">Monitor mode<button class="info" data-learn="monitor_mode" aria-label="What is ">i</button></h2>
+    <div class="card" style="display:grid;gap:12px">
+      <div class="mon-head">
+        <button class="btn primary" id="btn-mm">Turn on</button>
+        <img class="scan-loader" src="/img/loader.svg" alt="Watching">
+        <span class="muted" id="mm-status">Off. Detectors still run whenever DeadPixel is listening.</span>
+      </div>
+      <div class="one-radio" hidden><b>One radio mode at a time</b> on this board. Monitor mode waits while Bluetooth runs.<button class="info" data-learn="one_radio" aria-label="What is ">i</button></div>
+      <label class="toggle">
+        <input type="checkbox" id="mm-boot">
+        <span><b>Start on power-up</b><button class="info" data-learn="monitor_boot" aria-label="What is ">i</button> Watches from power-on, no phone needed.</span>
+      </label>
+      <div>
+        <div class="muted" style="margin-bottom:4px">Watching for<button class="info" data-learn="detectors" aria-label="What is ">i</button></div>
+        <div class="detectors">
+          <span class="chip" data-learn="find_deauth_flood">Deauth floods</span>
+          <span class="chip" data-learn="find_evil_twin">Evil twins</span>
+          <span class="chip" data-learn="find_rogue_ap">Unknown radios using your network's name</span>
+          <span class="chip" data-learn="find_hotspot_clone">Copies of this hotspot</span>
+          <span class="chip" data-learn="find_karma">Karma fake access points</span>
+          <span class="chip" data-learn="find_tracker">Trackers travelling with you (Bluetooth tab)</span>
+          <span class="chip" data-learn="what_changed">Changes to your trusted router</span>
+        </div>
+      </div>
+      <div class="muted">Receive-only: DeadPixel never transmits to, or fights back against, anything it detects.</div>
+    </div>
+  </section>
+
+  <section data-tab="monitor" aria-labelledby="h-alerts">
+    <h2 id="h-alerts">Alerts <span class="muted" id="al-count"></span><button class="info" data-learn="alerts" aria-label="What is ">i</button></h2>
+    <div class="tools-row">
+      <button class="btn small cyan" id="btn-al-read">Mark all read</button>
+      <button class="btn small cyan" id="btn-al-clear">Clear</button>
+    </div>
+    <div class="aps" id="alerts"><div class="card muted">No alerts. Turn on monitor mode to start watching.</div></div>
+    <div class="row demo-row">
+      <select class="sel" id="demo-kind" aria-label="Demo alert kind">
+        <option value="deauth_flood">Deauth flood</option>
+        <option value="evil_twin">Evil twin</option>
+        <option value="rogue_ap">Unknown radio</option>
+        <option value="hotspot_clone">Hotspot copy</option>
+        <option value="karma">Karma</option>
+        <option value="security_down">Security got weaker</option>
+        <option value="wps_on">WPS switched on</option>
+        <option value="security_up">Security got stronger</option>
+        <option value="radio_changed">Router changed channel</option>
+        <option value="new_lan_device">New device on your network</option>
+      </select>
+      <button class="btn small cyan" id="btn-demo">Demo alert</button><button class="info" data-learn="demo_alert" aria-label="What is ">i</button>
+    </div>
+  </section>
+
+  <section data-tab="monitor" aria-labelledby="h-wc">
+    <h2 id="h-wc">What changed<button class="info" data-learn="what_changed" aria-label="What is ">i</button></h2>
+    <div class="card" style="display:grid;gap:10px">
+      <div class="muted" id="wc-summary">Nothing to compare with yet. Trust your router on the Devices tab, then tap "This is normal".</div>
+      <div class="one-radio" id="wc-paused" hidden><b>Not comparing right now:</b> <span id="wc-paused-why"></span><button class="info" data-learn="one_radio" aria-label="What is ">i</button></div>
+      <div class="aps" id="wc-rows"></div>
+      <div class="aps" id="wc-new" hidden></div>
+      <button class="btn small" id="wc-more" type="button" hidden>Show more</button>
+      <div class="tools-row">
+        <button class="btn small cyan" id="wc-set" type="button">This is normal</button><button class="info" data-learn="set_normal" aria-label="What is ">i</button>
+        <button class="btn small" id="wc-forget" type="button">Forget normal</button>
+      </div>
+      <div class="muted" id="wc-msg" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section data-tab="monitor" aria-labelledby="h-trust">
+    <h2 id="h-trust">Trusted networks <span class="muted" id="tr-count"></span><button class="info" data-learn="trusted" aria-label="What is ">i</button></h2>
+    <div class="aps" id="trusted"><div class="card muted">None yet. Devices tab → tap your network → "Trust this network".</div></div>
+  </section>
+
+  <section data-tab="monitor" aria-labelledby="h-mon" id="mon">
+    <h2 id="h-mon">Packet monitor<button class="info" data-learn="sniffer" aria-label="What is ">i</button></h2>
+    <div class="card" style="display:grid;gap:12px">
+      <div class="mon-head">
+        <button class="btn primary" id="btn-mon">Start</button>
+        <select class="sel" id="mon-mode" aria-label="Channels to listen on">
+          <option value="sweep">Sweep all channels</option>
+        </select>
+        <button class="info" data-learn="sweep" aria-label="What is ">i</button>
+        <img class="scan-loader" src="/img/loader.svg" alt="Sniffing">
+      </div>
+      <div>
+        <div class="big"><span class="v" id="m-pps">0</span><span class="muted">frames/s<button class="info" data-learn="pps" aria-label="What is ">i</button></span></div>
+        <div class="spark" id="m-spark" aria-hidden="true"></div>
+        <div class="mini">
+          <div><div class="k">Devices<button class="info" data-learn="devices" aria-label="What is ">i</button></div><div class="v" id="m-dev">0</div></div>
+          <div><div class="k">Own<button class="info" data-learn="own" aria-label="What is ">i</button></div><div class="v" id="m-own">0</div></div>
+          <div><div class="k">Dropped<button class="info" data-learn="drops" aria-label="What is ">i</button></div><div class="v" id="m-drops">0</div></div>
+        </div>
+      </div>
+      <div class="muted" id="m-status">Receive-only. Starts listening when you press Start.</div>
+      <div class="one-radio" hidden><b>One radio mode at a time</b> on this board. Starting this stops Bluetooth.<button class="info" data-learn="one_radio" aria-label="What is ">i</button></div>
+    </div>
+  </section>
+
+  <section data-tab="monitor" aria-labelledby="h-types">
+    <h2 id="h-types">Frame types · per second</h2>
+    <div class="card types" id="m-types"></div>
+  </section>
+
+  <section data-tab="monitor" aria-labelledby="h-mch">
+    <h2 id="h-mch">Traffic by channel · frames/s<button class="info" data-learn="channel" aria-label="What is ">i</button></h2>
+    <div class="card">
+      <div class="chart" id="m-chart"></div>
+      <div class="muted" style="margin-top:8px">Sweeping: the hotspot's channel reads higher (it gets extra listening time).</div>
+    </div>
+  </section>
+
+  <section data-tab="settings" aria-labelledby="h-ctl">
+    <h2 id="h-ctl">Controls</h2>
+    <div class="card" style="display:grid;gap:14px">
+      <div class="row">
+        <button class="btn primary" id="btn-ping">Ping</button>
+        <span class="muted" id="ping-out">Round-trip time to the board.</span>
+      </div>
+      <div>
+        <div class="muted" style="margin-bottom:6px">Status LED</div>
+        <div class="row" id="led-row">
+          <button class="btn small cyan" data-led="heartbeat">Heartbeat</button>
+          <button class="btn small cyan" data-led="busy">Busy</button>
+          <button class="btn small cyan" data-led="alert">Alert</button>
+          <button class="btn small cyan" data-led="on">On</button>
+          <button class="btn small cyan" data-led="off">Off</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section data-tab="settings" aria-labelledby="h-look">
+    <h2 id="h-look">Appearance</h2>
+    <div class="card">
+      <div class="muted" style="margin-bottom:6px">Theme (saved on this phone)</div>
+      <div class="row theme-row" id="theme-row">
+        <button class="btn small cyan" data-theme-pick="synthwave">Synthwave</button>
+        <button class="btn small cyan" data-theme-pick="terminal">Terminal</button>
+        <button class="btn small cyan" data-theme-pick="outrun">Outrun Sunset</button>
+      </div>
+    </div>
+  </section>
+
+  <section data-tab="settings" aria-labelledby="h-alertset">
+    <h2 id="h-alertset">Alerts on this phone</h2>
+    <div class="card" style="display:grid;gap:10px">
+      <label class="toggle"><input type="checkbox" id="al-buzz"><span><b>Buzz</b><button class="info" data-learn="alert_buzz" aria-label="What is ">i</button> <span id="al-buzz-note">Vibrate when a new alert arrives.</span></span></label>
+      <label class="toggle"><input type="checkbox" id="al-beep"><span><b>Beep</b><button class="info" data-learn="alert_sound" aria-label="What is ">i</button> Play a short two-tone beep.</span></label>
+      <div class="row"><button class="btn small cyan" id="btn-al-test">Test</button><span class="muted">Saved on this phone. Works while this page is open.</span></div>
+    </div>
+  </section>
+
+  <section data-tab="settings" aria-labelledby="h-chkset">
+    <h2 id="h-chkset">Network Check-up</h2>
+    <div class="card" style="display:grid;gap:10px">
+      <label class="toggle"><input type="checkbox" id="chk-on"><span><b>Network Check-up</b><button class="info" data-learn="chk_mode" aria-label="What is ">i</button> Off by default. Lets DeadPixel test a network you own. It sends traffic, so it's opt-in.</span></label>
+      <div class="row"><span class="muted" id="chk-saved">No networks have permission.</span><button class="btn small" id="chk-forget" hidden style="margin-left:auto">Forget all</button></div>
+    </div>
+  </section>
+
+  <section data-tab="settings" aria-labelledby="h-demo">
+    <h2 id="h-demo">Demo mode</h2>
+    <div class="card" style="display:grid;gap:10px">
+      <label class="toggle"><input type="checkbox" id="demo-on"><span><b>Demo mode</b><button class="info" data-learn="demo_mode" aria-label="What is ">i</button> Fake WiFi world instead of the real one. For videos and classes.</span></label>
+      <label class="toggle"><input type="checkbox" id="demo-scenes"><span><b>Play attack scenes</b> Staged attacks every few minutes, so alerts fire.</span></label>
+      <div class="muted" id="demo-msg">Sends nothing. The radio stops listening. Switching clears devices, alerts and log.</div>
+    </div>
+  </section>
+
+  <section data-tab="settings" aria-labelledby="h-pass" id="pass">
+    <h2 id="h-pass">Hotspot password<button class="info" data-learn="hotspot_password" aria-label="What is ">i</button></h2>
+    <div class="card" style="display:grid;gap:10px">
+      <div class="muted">Hotspot <b id="pass-ssid">—</b>: <span class="pass-state" id="pass-state">—</span></div>
+      <form id="pass-form" style="display:grid;gap:10px" autocomplete="off">
+        <div class="pass-row">
+          <input class="inp" id="pass-in" type="password" minlength="8" maxlength="63" placeholder="New password (8+ characters)" aria-label="New hotspot password" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+          <button class="btn small cyan" type="button" id="pass-show" aria-pressed="false">Show</button>
+        </div>
+        <div class="row">
+          <button class="btn small primary" type="submit" id="pass-save">Save and restart</button>
+        </div>
+      </form>
+      <div class="muted" id="pass-msg">Saving restarts the board. Rejoin with the new password. Forgot it? Hold BOOT on the board for 5 s to go back to <b>deadpixel</b>. A phone can't reset it.</div>
+    </div>
+  </section>
+
+  <section data-tab="settings" aria-labelledby="h-store">
+    <h2 id="h-store">Saved data<button class="info" data-learn="storage" aria-label="What is ">i</button></h2>
+    <div class="card" style="display:grid;gap:10px">
+      <div class="mini">
+        <div><div class="k">Stored on<button class="info" data-learn="storage_medium" aria-label="What is ">i</button></div><div class="v long" id="st-medium">—</div></div>
+        <div><div class="k">Free space<button class="info" data-learn="storage_free" aria-label="What is ">i</button></div><div class="v long" id="st-free">—</div></div>
+        <div><div class="k">Board clock<button class="info" data-learn="board_clock" aria-label="What is ">i</button></div><div class="v long" id="st-clock">—</div></div>
+      </div>
+      <div class="store-bar" aria-hidden="true"><span id="st-bar"></span></div>
+      <div class="row"><b>History</b><button class="info" data-learn="history" aria-label="What is ">i</button><span class="muted" id="st-hist">—</span></div>
+      <div class="row"><button class="btn small cyan" id="btn-hist-save">Save now</button><button class="btn small" id="btn-hist-clear" style="margin-left:auto">Clear history</button></div>
+      <div class="row"><b>Export</b><button class="info" data-learn="export" aria-label="What is ">i</button>
+        <select class="sel" id="exp-filter" aria-label="What to export">
+          <option value="all">Everything</option>
+          <option value="30m">Last 30 minutes</option>
+          <option value="alerts">Alerts only</option>
+          <option value="new">New since last export</option>
+        </select><button class="info" data-learn="export_filter" aria-label="What is ">i</button></div>
+      <div class="row"><button class="btn small primary" id="btn-exp-json">Download JSON</button><button class="btn small cyan" id="btn-exp-csv">Wigle CSV</button><button class="info" data-learn="wigle_csv" aria-label="What is ">i</button></div>
+      <div class="row"><button class="btn small" id="btn-report">Findings report</button><button class="info" data-learn="report" aria-label="What is ">i</button></div>
+      <div class="muted" id="exp-msg"></div>
+      <details class="howto" id="exp-howto">
+        <summary>How to get your files <button class="info" data-learn="export_howto" aria-label="What is ">i</button></summary>
+        <div class="howto-item" data-dev="ios-app"><b>iPhone, DeadPixel icon on your home screen</b>
+          <ol><li>Tap <b>Download JSON</b> or <b>Wigle CSV</b>. The file opens inside the app (<b>Close</b> to go back).</li>
+          <li>To keep it: <b>Copy all</b>, or <b>Open to save</b> → <b>Share</b> → <b>Save to Files</b>, then <b>X</b>.</li>
+          <li>Want a real .json / .csv? Use the iPhone Safari steps below.</li></ol></div>
+        <div class="howto-item" data-dev="ios-safari"><b>iPhone, in Safari</b>
+          <ol><li>Join the DeadPixel hotspot, open Safari, go to <b>192.168.4.1</b>.</li>
+          <li>Settings → Saved data → tap a download button, then <b>Download</b>.</li>
+          <li>Find it in <b>Files</b> → <b>Downloads</b>.</li>
+          <li>Findings report as a PDF: open it, tap <b>Print / Save as PDF</b>, then <b>Share</b> (top) → <b>Save to Files</b>.</li></ol></div>
+        <div class="howto-item" data-dev="android"><b>Android (Chrome)</b>
+          <ol><li>Tap a download button.</li>
+          <li>Find it in the <b>Files</b> app → <b>Downloads</b>, or Chrome's menu → <b>Downloads</b>.</li></ol></div>
+        <div class="howto-item" data-dev="laptop"><b>Laptop</b>
+          <ol><li>Join the DeadPixel hotspot from the laptop's WiFi.</li>
+          <li>Open <b>192.168.4.1</b> in a browser, Settings → Saved data, tap a download button.</li>
+          <li>It lands in your <b>Downloads</b> folder.</li></ol></div>
+        <div class="muted">Stuck on a page with no way back? Swipe DeadPixel closed and open it again. Nothing on the board is lost.</div>
+        <div class="muted">Full guide with pictures: <a href="https://deadpixelsc.tools/docs/exports.html" target="_blank" rel="noopener">deadpixelsc.tools/docs/exports.html</a> (needs internet, so leave the hotspot first).</div>
+      </details>
+      <div class="muted" id="st-msg">History is kept on the board, but <b>updating the firmware clears it</b>. Download what you want to keep first.</div>
+    </div>
+  </section>
+
+  <section data-tab="settings" aria-labelledby="h-log">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h2 id="h-log" style="margin:0">Live log<button class="info" data-learn="live_log" aria-label="What is ">i</button></h2>
+      <button class="btn small cyan" id="btn-clear">Clear</button>
+    </div>
+    <pre class="term" id="log" aria-live="polite"></pre>
+  </section>
+
+  <!-- Kept apart from everything else, last on the tab, so it can't be hit
+       by accident while picking a theme or LED pattern. -->
+  <section data-tab="settings" aria-labelledby="h-board">
+    <h2 id="h-board">Board</h2>
+    <div class="card danger">
+      <div class="row" style="justify-content:space-between">
+        <span class="muted">Scans stop. This page reconnects by itself.</span>
+        <button class="btn small" id="btn-restart">Restart board</button>
+      </div>
+    </div>
+  </section>
+
+  <section data-tab="devices" aria-labelledby="h-dev" id="dev">
+    <h2 id="h-dev">Listen<button class="info" data-learn="devices_tab" aria-label="What is ">i</button></h2>
+    <div class="card" style="display:grid;gap:10px">
+      <div class="mon-head">
+        <button class="btn primary" id="btn-dev">Start</button>
+        <img class="scan-loader" src="/img/loader.svg" alt="Listening">
+        <button class="btn small cyan" id="btn-dev-clear" style="margin-left:auto">Clear</button>
+      </div>
+      <div class="muted" id="dev-status">Listen-only. Press Start to listen on every channel.</div>
+      <div class="one-radio" hidden><b>One radio mode at a time</b> on this board. Starting this stops Bluetooth.<button class="info" data-learn="one_radio" aria-label="What is ">i</button></div>
+      <div class="mini">
+        <div><div class="k">Networks<button class="info" data-learn="beacon_inspector" aria-label="What is ">i</button></div><div class="v" id="dev-n-aps">0</div></div>
+        <div><div class="k">Devices<button class="info" data-learn="client_map" aria-label="What is ">i</button></div><div class="v" id="dev-n-cl">0</div></div>
+        <div><div class="k">Hidden<button class="info" data-learn="hidden_reveal" aria-label="What is ">i</button></div><div class="v" id="dev-n-hid">0</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-tab="devices" aria-labelledby="h-clients">
+    <h2 id="h-clients">Devices nearby <span class="muted" id="cl-count"></span><button class="info" data-learn="probe_sniffer" aria-label="What is ">i</button></h2>
+    <div class="tools-row">
+      <input class="inp" id="dev-q" type="search" placeholder="Search devices and networks" aria-label="Search devices and networks" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <select class="sel" id="cl-sort" aria-label="Sort devices">
+        <option value="network">Group by network</option>
+        <option value="recent">Last heard first</option>
+        <option value="signal">Strongest signal first</option>
+        <option value="named">Nicknamed first</option>
+      </select>
+      <button class="info" data-learn="search_filter" aria-label="What is ">i</button>
+    </div>
+    <div class="muted" style="margin:-2px 0 8px">Tap a device to nickname it or hunt for it.<button class="info" data-learn="nickname" aria-label="What is ">i</button><button class="info" data-learn="hunt" aria-label="What is ">i</button></div>
+    <div class="aps" id="clients"><div class="card muted">Nothing heard yet. Press Start above.</div></div>
+  </section>
+
+  <section data-tab="devices" aria-labelledby="h-dnets">
+    <h2 id="h-dnets">Networks heard <span class="muted" id="dn-count"></span><button class="info" data-learn="beacon_inspector" aria-label="What is ">i</button></h2>
+    <div class="tools-row">
+      <select class="sel" id="dn-sort" aria-label="Sort networks">
+        <option value="signal">Strongest first</option>
+        <option value="name">Name A–Z</option>
+        <option value="channel">By channel</option>
+        <option value="devices">Most devices first</option>
+        <option value="recent">Last heard first</option>
+      </select>
+      <select class="sel" id="dn-filter" aria-label="Show only">
+        <option value="all">All networks</option>
+        <option value="weak">Open or WEP only</option>
+        <option value="hidden">Hidden only</option>
+        <option value="busy">With devices on them</option>
+        <option value="named">Nicknamed only</option>
+      </select>
+    </div>
+    <div class="aps" id="dnets"><div class="card muted">Tap a network for its details.</div></div>
+  </section>
+
+  <!-- Inspector: details of one network (beacon inspector) or one device,
+       with its nickname and the Hunt button. -->
+  <div id="inspect-sheet" class="sheet" role="dialog" aria-labelledby="ins-title" hidden>
+    <button class="btn small cyan close" id="ins-close" aria-label="Close">Close</button>
+    <h3 id="ins-title">Network</h3>
+    <dl class="kv" id="ins-body"></dl>
+    <div class="explain" id="ins-explain"></div>
+    <div id="ins-actions">
+      <div class="k">Nickname (saved on the board)<button class="info" data-learn="nickname" aria-label="What is ">i</button></div>
+      <form class="row" id="nick-form" autocomplete="off">
+        <input class="inp" id="nick-in" maxlength="24" placeholder="e.g. My phone" aria-label="Nickname" autocapitalize="sentences" spellcheck="false">
+        <button class="btn small cyan" id="nick-save" type="submit">Save</button>
+      </form>
+      <button class="btn primary" id="ins-hunt" type="button">Hunt for it</button>
+      <button class="btn small cyan" id="ins-mine" type="button" hidden>It's mine</button>
+      <div class="row" id="ins-trust-row" hidden>
+        <button class="btn small cyan" id="ins-trust" type="button">Trust this network</button>
+        <button class="info" data-learn="trusted" aria-label="What is ">i</button>
+      </div>
+      <div class="muted" id="ins-msg" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- Explain this finding: one alert's details plus what the attack is,
+       how it works, how to defend and what its frames look like. -->
+  <div id="finding-sheet" class="sheet" role="dialog" aria-labelledby="fd-title" hidden>
+    <button class="btn small cyan close" id="fd-close" aria-label="Close">Close</button>
+    <h3 id="fd-title">Alert</h3>
+    <div id="fd-sev"></div>
+    <dl class="kv" id="fd-body"></dl>
+    <div class="explain" id="fd-explain"></div>
+    <div id="fd-actions">
+      <button class="btn primary" id="fd-hunt" type="button">Hunt the source</button>
+      <button class="btn small cyan" id="fd-trust" type="button">It's mine: trust it</button>
+      <button class="btn small cyan" id="fd-accept" type="button">That's fine, update normal</button>
+      <button class="btn small" id="fd-dismiss" type="button">Dismiss alert</button>
+      <div class="muted" id="fd-msg" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <section data-tab="devices" aria-labelledby="h-tools">
+    <h2 id="h-tools">Planned</h2>
+    <div style="display:grid;gap:8px">
+      <div class="card tool"><span class="t">Classic Bluetooth discovery (opt-in)</span><span class="soon">Later</span></div>
+    </div>
+  </section>
+
+  <section data-tab="ble" aria-labelledby="h-ble" id="ble">
+    <h2 id="h-ble">Bluetooth scan<button class="info" data-learn="ble_scan" aria-label="What is ">i</button></h2>
+    <div class="card" style="display:grid;gap:10px">
+      <div class="mon-head">
+        <button class="btn primary" id="btn-ble">Start</button>
+        <img class="scan-loader" src="/img/loader.svg" alt="Listening">
+        <button class="btn small cyan" id="btn-ble-clear" style="margin-left:auto">Clear</button>
+      </div>
+      <div class="muted" id="ble-status">Listen-only. Never connects or pairs.</div>
+      <div class="one-radio" hidden><b>One radio mode at a time</b> on this board. Bluetooth and WiFi listening take turns.<button class="info" data-learn="one_radio" aria-label="What is ">i</button></div>
+      <div class="mini">
+        <div><div class="k">Devices<button class="info" data-learn="ble_devices" aria-label="What is ">i</button></div><div class="v" id="ble-n">0</div></div>
+        <div><div class="k">Trackers<button class="info" data-learn="ble_trackers" aria-label="What is ">i</button></div><div class="v" id="ble-n-trk">0</div></div>
+        <div><div class="k">Away<button class="info" data-learn="tracker_separated" aria-label="What is ">i</button></div><div class="v" id="ble-n-sep">0</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-tab="ble" aria-labelledby="h-blel">
+    <h2 id="h-blel">Bluetooth devices <span class="muted" id="ble-count"></span><button class="info" data-learn="ble_adverts" aria-label="What is ">i</button></h2>
+    <div class="tools-row">
+      <input class="inp" id="ble-q" type="search" placeholder="Search Bluetooth devices" aria-label="Search Bluetooth devices" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <select class="sel" id="ble-sort" aria-label="Sort Bluetooth devices">
+        <option value="signal">Strongest first</option>
+        <option value="recent">Last heard first</option>
+        <option value="trackers">Trackers first</option>
+        <option value="with">Longest with you</option>
+      </select>
+      <select class="sel" id="ble-filter" aria-label="Show only">
+        <option value="all">All devices</option>
+        <option value="trackers">Trackers only</option>
+        <option value="named">With a name</option>
+        <option value="recent">Heard in the last minute</option>
+      </select>
+      <button class="info" data-learn="search_filter" aria-label="What is ">i</button>
+    </div>
+    <div class="muted" style="margin:-2px 0 8px">Tap a device for everything it announces.<button class="info" data-learn="ble_addr_type" aria-label="What is ">i</button></div>
+    <div class="aps" id="ble-list"><div class="card muted">Nothing heard yet. Press Start above.</div></div>
+  </section>
+
+  <section data-tab="network" aria-labelledby="h-net" id="net">
+    <h2 id="h-net">Join a network<button class="info" data-learn="net_station" aria-label="What is ">i</button></h2>
+    <div class="card" style="display:grid;gap:10px">
+      <div class="mon-head">
+        <span class="net-pill" id="net-pill">off</span>
+        <span class="muted" id="net-status">Not on a network. DeadPixel's own hotspot stays up either way.</span>
+      </div>
+      <dl class="kv" id="net-kv" hidden></dl>
+      <div class="row" id="net-actions" hidden>
+        <button class="btn small" id="net-leave">Leave</button>
+        <button class="btn small" id="net-forget">Forget</button>
+        <label class="toggle" style="margin-left:auto"><input type="checkbox" id="net-auto"><span>Rejoin after restart<button class="info" data-learn="net_auto" aria-label="What is ">i</button></span></label>
+      </div>
+      <form id="net-form" style="display:grid;gap:10px" autocomplete="off">
+        <div class="pass-row">
+          <input class="inp" id="net-ssid" maxlength="32" placeholder="Network name" aria-label="Network name" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="btn small cyan" type="button" id="net-scan">Scan</button>
+        </div>
+        <div class="net-picks" id="net-picks"><span class="muted">Press Scan to list nearby networks, or type a name.</span></div>
+        <div class="pass-row">
+          <input class="inp" id="net-pass" type="password" maxlength="64" placeholder="Password (empty for an open network)" aria-label="Network password" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="btn small cyan" type="button" id="net-show" aria-pressed="false">Show</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="net-save" checked><span><b>Remember</b> this network on the board<button class="info" data-learn="net_password" aria-label="What is ">i</button></span></label>
+        <div class="row"><button class="btn primary" type="submit" id="net-join">Join</button></div>
+      </form>
+      <div class="one-radio" hidden><b>One radio mode at a time</b> on this board. Joining pauses WiFi listening and Bluetooth until you leave. A WiFi scan still works.<button class="info" data-learn="one_radio" aria-label="What is ">i</button></div>
+      <div class="muted">Your phone may drop off for a few seconds while the board joins.<button class="info" data-learn="net_channel" aria-label="What is ">i</button></div>
+    </div>
+  </section>
+
+  <section data-tab="network" aria-labelledby="h-chk" id="chk">
+    <h2 id="h-chk">Network check-up<button class="info" data-learn="chk_air" aria-label="What is ">i</button></h2>
+    <div class="card" style="display:grid;gap:10px">
+      <div class="muted" id="chk-msg">Join your own network above, then check it.</div>
+      <div class="row"><button class="btn small cyan" id="chk-air" disabled>Check over the air</button><span class="muted">Listen-only: sends nothing.</span></div>
+      <div id="chk-report" hidden>
+        <div class="chk-head"><span style="display:grid;justify-items:center"><span class="chk-grade" id="chk-grade">–</span><span class="muted" style="font-size:10px;letter-spacing:1px">GRADE</span></span><span><b id="chk-ssid"></b><button class="info" data-learn="chk_grade" aria-label="What is ">i</button><br><span class="muted" id="chk-sum"></span></span></div>
+        <div class="chk-rows" id="chk-rows" style="margin-top:10px"></div>
+      </div>
+      <div class="chk-gate" id="chk-gate" hidden>
+        <b>Device check (active)<button class="info" data-learn="chk_mode" aria-label="What is ">i</button></b>
+        <div class="muted" id="chk-gate-msg"></div>
+        <div id="chk-consent-box" hidden style="display:grid;gap:8px">
+          <div class="chk-warn">This sends traffic to every device on the network. Only your own network, or with written permission. Otherwise it can be illegal.</div>
+          <label class="toggle"><input type="checkbox" id="chk-consent"><span><b>I own this network or have permission to test it</b><button class="info" data-learn="chk_consent" aria-label="What is ">i</button></span></label>
+        </div>
+        <div id="chk-sweep-box" hidden style="display:grid;gap:8px">
+          <div class="row"><button class="btn small primary" id="chk-sweep">Find every device</button><button class="btn small" id="chk-stop" hidden>Stop</button><button class="info" data-learn="chk_sweep" aria-label="What is ">i</button><button class="info" data-learn="chk_names" aria-label="What is ">i</button></div>
+          <div class="muted" id="chk-sweep-msg">Asks every address "who's here?", then asks for names. About 20 s.</div>
+          <div class="chk-rows" id="chk-hints" hidden></div>
+          <div class="row"><button class="btn small primary" id="chk-ports">Check open ports</button><button class="info" data-learn="chk_ports" aria-label="What is ">i</button></div>
+          <div class="muted" id="chk-ports-msg">Finds devices, checks 17 common ports on each, then reads your router's port forwards. About a minute.</div>
+          <div class="chk-head" id="chk-ports-head" hidden><span style="display:grid;justify-items:center"><span class="chk-grade" id="chk-ports-grade">–</span><span class="muted" style="font-size:10px;letter-spacing:1px">DEVICES</span></span><span><b>Open ports result</b><button class="info" data-learn="chk_ports_grade" aria-label="What is ">i</button><br><span class="muted" id="chk-ports-sum"></span></span></div>
+          <div class="chk-rows" id="chk-ports-list"></div>
+          <div id="chk-upnp-box" hidden style="display:grid;gap:8px">
+            <b>Router port forwards<button class="info" data-learn="chk_upnp" aria-label="What is ">i</button></b>
+            <div class="chk-rows" id="chk-upnp-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section data-tab="network" aria-labelledby="h-lan">
+    <h2 id="h-lan">Devices on this network <span class="muted" id="lan-count"></span><button class="info" data-learn="lan_devices" aria-label="What is ">i</button></h2>
+    <div class="muted" style="margin:-2px 0 8px">From what devices announce, plus the device check if you run it. Quiet devices appear once they speak.<button class="info" data-learn="lan_quiet" aria-label="What is ">i</button></div>
+    <div class="tools-row" id="lan-mine-row" hidden>
+      <button class="btn small cyan" id="lan-mine" type="button">These are all mine</button><button class="info" data-learn="lan_mine" aria-label="What is ">i</button>
+      <span class="muted" id="lan-mine-msg" aria-live="polite"></span>
+    </div>
+    <div class="aps" id="lan-list"><div class="card muted">Join a network to see the devices on it.</div></div>
+  </section>
+
+</main>
+
+<!-- Bottom tab bar: one screen per job, like an app. Sections pick their tab
+     with data-tab; app.js shows one tab at a time and remembers it. -->
+<nav class="tabbar" aria-label="Sections">
+  <button data-tab-btn="scan" aria-label="Scan">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 14 0M1.5 9.5a15 15 0 0 1 21 0"/></svg>
+    <span>Scan</span></button>
+  <button data-tab-btn="monitor" aria-label="Monitor">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg>
+    <span>Monitor</span><b class="tbadge" id="mon-badge" hidden></b></button>
+  <button data-tab-btn="devices" aria-label="Devices">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+    <span>Devices</span></button>
+  <button data-tab-btn="ble" aria-label="Bluetooth">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
+    <span>BLE</span></button>
+  <button data-tab-btn="network" aria-label="Network">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-2.5h14V17M12 12v2.5"/></svg>
+    <span>Network</span><b class="tbadge on" id="net-badge" hidden></b></button>
+  <button data-tab-btn="settings" aria-label="Settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+    <span>Settings</span></button>
+</nav>
+
+<footer>Passive by default. Active scan and Network Check-up are opt-in. Use only where you're allowed.</footer>
+
+<!-- New alert banner (any tab). Tap it to open the finding. -->
+<button id="toast" type="button" hidden><b id="toast-title"></b><span id="toast-sub"></span></button>
+<button id="notice" type="button" role="status" aria-live="polite" hidden><b id="notice-title"></b><span id="notice-sub"></span></button>
+
+<div id="overlay" role="status">
+  <div>
+    <img src="/img/loader.svg" alt="">
+    <div class="t" id="ov-title">CONNECTING</div>
+    <div class="s" id="ov-sub">Talking to your DeadPixel board…</div>
+  </div>
+</div>
+
+<!-- Hunt mode: a big live meter for one device. Receive-only. -->
+<div id="report" role="dialog" aria-label="Findings report" hidden>
+  <div class="rp-bar"><button class="btn small primary" id="report-close">Close</button><button class="btn small cyan" id="report-print">Print / Save as PDF</button><span class="muted" id="report-msg"></span></div>
+  <div class="rp-doc" id="report-doc"></div>
+</div>
+<div id="expview" role="dialog" aria-label="Exported file" hidden>
+  <div class="row"><button class="btn small primary" id="expview-close">Close</button><button class="btn small cyan" id="expview-copy">Copy all</button><button class="btn small" id="expview-open" hidden>Open to save</button><span class="muted" id="expview-msg"></span></div>
+  <textarea id="expview-text" readonly spellcheck="false" aria-label="File contents"></textarea>
+</div>
+<div id="hunt" role="dialog" aria-labelledby="hunt-title" hidden>
+  <div class="hd">
+    <h3 id="hunt-title">Hunting</h3>
+    <button class="info" data-learn="hunt" aria-label="What is ">i</button>
+    <button class="btn small" id="hunt-stop">Stop</button>
+  </div>
+  <div class="sub" id="hunt-sub"></div>
+  <div class="dial" aria-live="polite">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle class="track" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="75 100"/>
+      <circle class="arc" id="hunt-arc" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="75 100" stroke-dashoffset="75"/>
+      <circle class="best" id="hunt-best-tick" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="0.8 100" stroke-dashoffset="0" hidden/>
+    </svg>
+    <div class="read">
+      <div class="num" id="hunt-num">—</div>
+      <div class="unit">dBm</div>
+      <div class="word" id="hunt-word">listening</div>
+    </div>
+  </div>
+  <div class="trend" id="hunt-trend"></div>
+  <div class="spark" id="hunt-spark" aria-hidden="true"></div>
+  <div class="mini">
+    <div><div class="k">Best</div><div class="v" id="hunt-bestv">—</div></div>
+    <div><div class="k">Frames/s</div><div class="v" id="hunt-fps">0</div></div>
+    <div><div class="k">Quiet<button class="info" data-learn="hunt_quiet" aria-label="What is ">i</button></div><div class="v" id="hunt-quiet">—</div></div>
+  </div>
+  <div class="tip">Walk slowly, pause often. Closer to 0 = closer. Listen-only.</div>
+</div>
+
+<div id="learn-sheet" role="dialog" aria-modal="false" aria-labelledby="learn-title" hidden>
+  <button class="btn small cyan close" id="learn-close" aria-label="Close">Close</button>
+  <h3 id="learn-title"></h3>
+  <p id="learn-what"></p>
+  <p class="why"><b>Why it matters:</b> <span id="learn-why"></span></p>
+  <div class="explain" id="learn-more"></div>
+</div>
+
+<!-- If the board was too low on memory to send app.js (a short "busy" reply), try the page again. -->
+<script src="/app.js" onerror="setTimeout(() => location.reload(), 2000)"></script>
+</body>
+</html>

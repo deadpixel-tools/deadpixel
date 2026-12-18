@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds the file the web flasher installs: one merged image per board
+# (bootloader + partition table + app + phone UI), flashed at 0x0, plus
+# SHA256SUMS.txt. Built here rather than on a PC, so no personal folder
+# names can end up in a published .bin.
+#
+#   Run it by hand (Actions > release > Run workflow): a test build, kept as
+#   a workflow artifact for 14 days. Use this for release candidates.
+#   Push a tag v<version>: the same build, plus a DRAFT GitHub release with
+#   the files attached. The tag must match DP_VERSION in src/core/version.h.
+#   A draft is only visible to maintainers until someone presses Publish.
+#
+# Only the headless DevKit is released for now; add envs to the matrix
+# when the CYD and OLED builds go on the flasher.
+
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: package ${{ matrix.env }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        env: [headless]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO and esptool
+        run: pip install "platformio==6.2.0" "esptool==4.8.1"
+
+      - name: Tag matches the firmware version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(sed -n 's/^#define DP_VERSION "\(.*\)"/\1/p' src/core/version.h)
+          if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} but src/core/version.h says $version"
+            exit 1
+          fi
+
+      - name: Build firmware and phone UI image
+        run: |
+          pio run -e ${{ matrix.env }}
+          pio run -e ${{ matrix.env }} -t buildfs
+
+      - name: Merge into one image + checksums
+        run: python tools/make_release.py ${{ matrix.env }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          # ref_name can hold a / (claude/... branches), which artifact names refuse.
+          name: deadpixel-${{ matrix.env }}-${{ github.ref_type == 'tag' && github.ref_name || format('run{0}', github.run_number) }}-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  draft-release:
+    name: draft GitHub release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum *.bin > SHA256SUMS.txt
+          prerelease=""
+          case "${GITHUB_REF_NAME}" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" --draft $prerelease \
+            --title "DeadPixel ${GITHUB_REF_NAME}" \
+            --notes "Flash \`deadpixel-headless-merged.bin\` at 0x0, or use the web flasher at https://deadpixelsc.tools/flash/. Source for this build: the ${GITHUB_REF_NAME} tag of this repository. Changes: see CHANGELOG.md." \
+            *.bin SHA256SUMS.txt

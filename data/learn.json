@@ -1,0 +1,1019 @@
+{
+  "_about": "DeadPixel learning layer: plain-English explanations shown behind the (i) buttons in the phone app. One shared file so the website (deadpixelsc.tools/learn) can reuse the same text. Each entry: title, what (what it is), why (why it matters). Licensed CC BY-SA 4.0 like the docs.",
+  "version": 1,
+  "entries": {
+    "uptime": {
+      "title": "Uptime",
+      "what": "How long the board has been running since it last started.",
+      "why": "If this suddenly drops back to zero, the board restarted. Check \"Last restart\" to see whether it was a crash, a power dip or you."
+    },
+    "last_restart": {
+      "title": "Last restart",
+      "what": "Why the board last started: power-on, software restart (you, or a new password), froze, crash or brownout.",
+      "why": "\"Froze, restarted by the watchdog\" means something got stuck for 10 seconds, so the board restarted itself instead of sitting there doing nothing. Once is fine. If it keeps happening, tell us what was running."
+    },
+    "heap": {
+      "title": "Free memory",
+      "what": "RAM the board has free right now, plus the lowest it has reached since boot and the biggest single free piece (block).",
+      "why": "If it keeps shrinking or gets very low, the board can crash."
+    },
+    "phones": {
+      "title": "Phones",
+      "what": "Pages connected to the board's live feed, and devices joined to its WiFi hotspot.",
+      "why": "Normally that's just you. An extra device on the hotspot means someone else has the password."
+    },
+    "chip": {
+      "title": "Chip and MAC",
+      "what": "The ESP32 model and this board's own WiFi hardware address (MAC).",
+      "why": "Useful when you have several boards: the MAC tells them apart, and it's how DeadPixel recognises and hides its own traffic."
+    },
+    "ssid": {
+      "title": "SSID (network name)",
+      "what": "The name a WiFi network broadcasts, up to 32 characters.",
+      "why": "Names are not unique and anyone can copy one. That's exactly what an evil twin does, so never trust a network by its name alone."
+    },
+    "hidden": {
+      "title": "Hidden network",
+      "what": "A network that leaves its name out of its beacons.",
+      "why": "Hiding the name is not security: the name still appears whenever a device connects, and phones that remember hidden networks call out for them by name everywhere they go."
+    },
+    "bssid": {
+      "title": "BSSID",
+      "what": "The hardware (MAC) address of one access point radio. One network name can have many BSSIDs, for example a mesh system.",
+      "why": "The BSSID is how you tell two networks with the same name apart. A familiar name with an unfamiliar BSSID is worth a second look."
+    },
+    "vendor": {
+      "title": "Vendor (OUI)",
+      "what": "The manufacturer, looked up from the first half of the MAC address, which the IEEE assigns to each company.",
+      "why": "It hints at what a device is: a home router, a printer, a phone. A \"router\" whose vendor makes cheap dev boards deserves suspicion."
+    },
+    "randomized": {
+      "title": "Randomized MAC",
+      "what": "A temporary address the device made up for privacy instead of its factory one.",
+      "why": "There is no maker to look up, and the same phone may show up under several addresses over time."
+    },
+    "channel": {
+      "title": "Channel",
+      "what": "Which slice of the 2.4 GHz band the network uses, numbered 1 to 13.",
+      "why": "Neighbouring channels overlap; 1, 6 and 11 do not, which is why most routers pick one of those."
+    },
+    "rssi": {
+      "title": "Signal strength (RSSI)",
+      "what": "How loud the signal is at the board, shown as Strong, Good, Fair or Weak.",
+      "why": "The number is negative and closer to zero is stronger; it rises as you move towards the device."
+    },
+    "security": {
+      "title": "Security",
+      "what": "How the network protects traffic. Open: none. WEP: broken, crackable in minutes. WPA/WPA2: a shared password. WPA3: stronger against password guessing. Enterprise: each person logs in separately.",
+      "why": "Open and WEP networks expose everything sent over them. WPA2 is only as strong as its password; WPA3 is better if all your devices support it."
+    },
+    "phy": {
+      "title": "802.11 modes",
+      "what": "The WiFi generations (b, g, n) the access point still offers.",
+      "why": "Old modes like b slow the channel for everyone, so modern networks often switch them off."
+    },
+    "scan_passive": {
+      "title": "Passive scan",
+      "what": "The board tunes to each channel and listens for beacons, which access points broadcast about ten times a second. It sends nothing.",
+      "why": "It's invisible: nothing on the air reveals that DeadPixel is there. That's why it's the default."
+    },
+    "scan_active": {
+      "title": "Active scan",
+      "what": "The board also sends probe requests (\"which networks are here?\"), the same frames every phone sends when looking for WiFi.",
+      "why": "It's quicker and can find networks with slow beacons, but other equipment can see and log the probes. Leave it off when you need to stay silent."
+    },
+    "occupancy": {
+      "title": "Channel occupancy",
+      "what": "How crowded each channel is. Each network counts fully on its own channel and partly on the overlapping neighbours, weighted by how loud it is.",
+      "why": "A crowded channel means more waiting and slower WiFi. Pick the quietest of 1, 6 and 11 for your own network."
+    },
+    "sniffer": {
+      "title": "Packet monitor",
+      "what": "The radio's promiscuous mode hands DeadPixel every WiFi frame it hears, not only ones addressed to it. It is receive-only.",
+      "why": "This is the foundation for everything deeper: probe sniffing, client mapping and the attack detectors in monitor mode."
+    },
+    "sweep": {
+      "title": "Sweep vs one channel",
+      "what": "Sweep hops across every channel and misses most of each; picking a single channel stays put and hears everything there.",
+      "why": "Sweep to see what is around, and pick one channel to catch every frame from one network."
+    },
+    "pps": {
+      "title": "Frames per second",
+      "what": "How many WiFi frames per second the board heard, not counting its own conversation with your phone.",
+      "why": "A rough measure of how busy the air is. A sudden spike of one type, especially deauth, is a sign something unusual is happening."
+    },
+    "devices": {
+      "title": "Devices heard",
+      "what": "Distinct transmitter addresses seen in the last second.",
+      "why": "It shows how many radios are actively talking near you right now. Phones with randomized MACs may appear as several devices over time."
+    },
+    "own": {
+      "title": "Own traffic",
+      "what": "Frames to or from DeadPixel's own hotspot, mostly your phone talking to the board.",
+      "why": "They're counted separately so the monitor shows the air around you, not itself."
+    },
+    "drops": {
+      "title": "Dropped for tools",
+      "what": "Frames that arrived faster than the analysis tools could look at them.",
+      "why": "Counts and rates stay exact; only the deeper per-frame analysis skipped some. Occasional drops in a busy place are normal."
+    },
+    "devices_tab": {
+      "title": "Listening for devices",
+      "what": "DeadPixel listens on every channel and builds a list of the access points and devices it hears, from the frames they send anyway. It transmits nothing.",
+      "why": "It shows who is around and what they're doing, without them ever knowing. That is also exactly what anyone else with a radio can learn about your devices."
+    },
+    "probe_sniffer": {
+      "title": "Probe requests (\"Looking for\")",
+      "what": "When a device's WiFi is on but not connected, it calls out the names of networks it remembers, asking \"is Home-WiFi here?\".",
+      "why": "Those names leak where the device has been: home, work, a hotel, a café. Modern phones mostly ask \"any network?\" instead, and use a random address while doing it, to limit this."
+    },
+    "wildcard_probe": {
+      "title": "\"Any network?\" probes",
+      "what": "A probe request with no name in it: the device asks every access point nearby to introduce itself.",
+      "why": "It's the privacy-friendly way to find WiFi, because it reveals nothing about networks the device remembers."
+    },
+    "client_map": {
+      "title": "Client map",
+      "what": "Which devices are connected to which access point, worked out from the addresses on the data and join frames passing between them.",
+      "why": "You can see how many devices hang off each network, spot a gadget on your network you don't recognise, or notice your laptop joined the wrong one."
+    },
+    "hidden_reveal": {
+      "title": "Hidden network reveal",
+      "what": "A hidden network leaves its name out of its beacons. But the name still travels in the clear when a device joins it, or when the access point answers a device that asks for it by name.",
+      "why": "So hiding the name only delays discovery. As soon as one device connects, DeadPixel learns the name without sending anything. Real protection comes from WPA2/WPA3 and a strong password."
+    },
+    "beacon_inspector": {
+      "title": "Beacon inspector",
+      "what": "Every access point describes itself in its beacons: name, channel, security, speeds, and extras like WPS. Tap a network to see everything its beacons say.",
+      "why": "It's how you audit your own router from the outside: is WPS on, is PMF off, is it still offering old WPA?"
+    },
+    "pmf": {
+      "title": "Protected management frames (802.11w)",
+      "what": "Signs control messages like \"disconnect\" so devices can tell real ones from forged ones. Required in WPA3; optional or off in many WPA2 networks.",
+      "why": "With PMF off, anyone can forge a deauth frame and kick devices off the network. Turn it on (optional or required) in your router if all your devices support it."
+    },
+    "wps": {
+      "title": "WPS (WiFi Protected Setup)",
+      "what": "The push-button or 8-digit PIN way to join a network without typing the password.",
+      "why": "The PIN method has a well-known design flaw that lets attackers guess it in hours, which then gives them the password. Turn WPS off on your router unless you really use it."
+    },
+    "beacon_interval": {
+      "title": "Beacon interval",
+      "what": "How often the access point announces itself, usually about ten times a second.",
+      "why": "Unusual values can mark cheap or non-standard gear, and slow ones make a network slow to appear."
+    },
+    "max_rate": {
+      "title": "Top basic rate",
+      "what": "The fastest classic speed the access point lists in its beacon.",
+      "why": "Very low values, like 11 Mb/s, mean old gear that slows the channel for everyone."
+    },
+    "country": {
+      "title": "Country code",
+      "what": "The regulatory region the access point says it follows, which decides its allowed channels and power.",
+      "why": "A router set to the wrong country may use channels or power levels that aren't legal where it sits."
+    },
+    "last_seen": {
+      "title": "Last heard",
+      "what": "How long ago DeadPixel last heard this device transmit.",
+      "why": "Devices that stop showing up have moved away, switched off, or changed to a new random address."
+    },
+    "f_beacon": {
+      "title": "Beacon",
+      "what": "An access point announcing its name, channel and security, about ten times a second.",
+      "why": "Two beacons with the same name but different details can reveal an evil twin."
+    },
+    "f_probe_req": {
+      "title": "Probe request",
+      "what": "A device asking \"is network X here?\" or \"which networks are here?\"",
+      "why": "Asking by name can leak where a phone has been, which is why modern phones hide behind a random address."
+    },
+    "f_probe_resp": {
+      "title": "Probe response",
+      "what": "An access point answering a probe request with its details.",
+      "why": "One access point answering under many different names is a sign of a fake \"karma\" AP."
+    },
+    "f_auth": {
+      "title": "Authentication",
+      "what": "The first step when a device joins a network.",
+      "why": "A flood of these can mean someone is hammering an access point."
+    },
+    "f_assoc": {
+      "title": "Association",
+      "what": "A device asking to join a network, and the access point saying yes or no.",
+      "why": "Watching these shows devices arriving on a network in real time."
+    },
+    "f_deauth": {
+      "title": "Deauthentication",
+      "what": "A \"you are disconnected\" message, sent now and then when a router restarts or a device leaves.",
+      "why": "A steady stream is the sign of a deauth attack: monitor mode alerts on it, and PMF or WPA3 blocks it."
+    },
+    "f_disassoc": {
+      "title": "Disassociation",
+      "what": "A device or access point ending a connection.",
+      "why": "Like deauth, it can be forged, so bursts of it are suspicious."
+    },
+    "f_action": {
+      "title": "Action frames",
+      "what": "Background housekeeping between devices, such as roaming hints and radio measurements.",
+      "why": "Mostly harmless: lots of them just means modern devices are negotiating behind the scenes."
+    },
+    "f_data": {
+      "title": "Data frames",
+      "what": "The actual traffic, like web pages, video and messages, usually encrypted.",
+      "why": "Even encrypted, the amount and timing show which devices are busy."
+    },
+    "f_ctrl": {
+      "title": "Control frames",
+      "what": "Tiny frames that keep the air orderly, like \"got it\" and \"may I talk?\".",
+      "why": "Lots of them means a busy channel with devices taking turns."
+    },
+    "nickname": {
+      "title": "Nicknames",
+      "what": "A name you give a device or network, like \"My phone\", saved on the board so every phone that connects sees it.",
+      "why": "Once your own gear is named, anything unnamed stands out. A phone that switches to a new private address loses its nickname until it switches back."
+    },
+    "hunt": {
+      "title": "Hunt mode",
+      "what": "Locks onto one device's channel and shows how loud it is, without sending anything to it.",
+      "why": "Walk around slowly: the number rises as you get closer, so follow the trend rather than single jumps."
+    },
+    "hunt_quiet": {
+      "title": "Not heard lately",
+      "what": "How long since the target last sent a frame DeadPixel heard.",
+      "why": "Phones go quiet when their screen is off, and may switch channel or address. If it stays quiet for a long time, the device may have left, changed channel, or be out of range."
+    },
+    "search_filter": {
+      "title": "Search, sort and filter",
+      "what": "Search matches the name, nickname, vendor or MAC address. Sort and filter only change what this phone shows; nothing on the board changes.",
+      "why": "Busy places can have dozens of networks and hundreds of devices. Filtering for open networks or ones with devices on them is a quick way to see what deserves a closer look."
+    },
+    "monitor_mode": {
+      "title": "Monitor mode",
+      "what": "Keeps listening with the attack detectors running, even if you switch tabs or run a scan.",
+      "why": "Leave the board out of sight and it collects alerts for you; it only listens and never transmits."
+    },
+    "monitor_boot": {
+      "title": "Start on power-up",
+      "what": "Turns monitor mode on at power-up, no phone needed. Saved on the board.",
+      "why": "Plug it into a power bank, leave it, check alerts later. The alert list clears on restart. History keeps a copy."
+    },
+    "detectors": {
+      "title": "Detectors",
+      "what": "The checks DeadPixel runs on everything it hears: deauth floods, evil twins, rogue radios using your network's name, copies of DeadPixel's hotspot, karma, and changes to your trusted router.",
+      "why": "They run whenever DeadPixel listens (Devices, packet monitor or monitor mode). Tap one to learn the attack and how to defend."
+    },
+    "alerts": {
+      "title": "Alerts",
+      "what": "Everything the detectors found: what, which network, which channel, how often, when. Tap one to learn more. Every phone sees the same list.",
+      "why": "An alert is a reason to look, not proof. Some have innocent causes, like a router restart. Each card says how to tell."
+    },
+    "trusted": {
+      "title": "Trusted networks",
+      "what": "Radios you've told DeadPixel are yours, saved on the board by name and BSSID (each radio's hardware address).",
+      "why": "Anyone can copy a network name, but not your radios. Trust every radio of your router or mesh (each band has its own BSSID), or the others show as unknown."
+    },
+    "hotspot_password": {
+      "title": "Hotspot password",
+      "what": "The password for DeadPixel's own WiFi. Every board starts with deadpixel and stays locked until you set your own. Yours survives updates. Forgot it? Hold BOOT for 5 seconds: back to deadpixel, locked again. A phone can't reset it.",
+      "why": "Anyone can look up the default, so a locked board only lets a phone set a new password. Do it at home: until then, a stranger nearby could get in first, or record your phone joining and read the new password. Use 8+ characters you use nowhere else."
+    },
+    "demo_mode": {
+      "title": "Demo mode",
+      "what": "Swaps every WiFi and Bluetooth list for a made-up neighbourhood: invented names, makers and addresses. All the tools keep working, on fake frames that exist only in the board's memory. A DEMO badge stays on screen.",
+      "why": "Real network names and addresses can show where you filmed. Demo mode lets you record or teach without that. It sends nothing, and the radio isn't even listening."
+    },
+    "alert_buzz": {
+      "title": "Buzz on alert",
+      "what": "Vibrates this phone when a new alert arrives, while this page is open.",
+      "why": "Handy when the phone is in your pocket. iPhones don't let web pages vibrate at all, so on an iPhone use the beep instead."
+    },
+    "alert_sound": {
+      "title": "Beep on alert",
+      "what": "Plays a short two-tone beep on this phone when a new alert arrives, while this page is open.",
+      "why": "Works on iPhone and Android. Phones only let a page make sound after you've touched it, so tap anywhere on the page once after opening it (the Test button counts)."
+    },
+    "demo_alert": {
+      "title": "Demo alerts",
+      "what": "Raises a pretend alert of the chosen kind so you can see the alert card and try the buzz and beep. The deauth and karma demos feed made-up frames through the real detectors, so they test them too.",
+      "why": "Nothing is transmitted: the made-up frames never leave the board. Demo alerts are labelled DEMO and use made-up addresses starting with 02:de:ad."
+    },
+    "find_deauth_flood": {
+      "title": "Deauth flood",
+      "what": "A burst of deauthentication or disassociation frames for one network: the management frames that tell a device \"you are disconnected\".",
+      "why": "One now and then is normal, for example when a device leaves or a router restarts. Dozens in a few seconds is not. If the network is DeadPixel's own hotspot, someone is trying to knock your phone off the board.",
+      "how": "Without protected management frames these frames aren't signed, so anyone can forge one that looks like it came from the router. An attacker repeats them and every device drops off, again and again. It's used to knock cameras or alarms offline, to push people onto a fake copy of the network, or to make devices reconnect so their login exchange can be recorded.",
+      "defend": "Turn on Protected Management Frames (PMF, 802.11w) in your router: it's required in WPA3 and optional in many WPA2 routers. With PMF, devices ignore forged deauths. Use WPA3 where you can, and plug things that must stay online (cameras, alarms) in with a cable. The beacon inspector shows whether a network has PMF.",
+      "frames": "A 24-byte management header with subtype 12 (deauth) or 10 (disassoc). The receiver is one device, or ff:ff:ff:ff:ff:ff for everyone; the sender and BSSID are the network's address, forged. Then a 2-byte reason code. An attack is that same small frame over and over."
+    },
+    "find_evil_twin": {
+      "title": "Possible evil twin",
+      "what": "An open (or WEP) network using exactly the same name as a password-protected network nearby.",
+      "why": "A few places really do run an open guest network beside a protected one with the same name, but it's unusual. A sudden open copy of your own network is a red flag.",
+      "how": "The attacker runs their own access point with a familiar name but no password. Phones that see the name may join whichever copy is loudest, and the attack is often paired with a deauth flood to push people off the real one. Once you're connected through the attacker, they can watch unencrypted traffic or show a fake page asking for the WiFi password or a login.",
+      "defend": "Watch the lock icon: if a network that normally has a password connects without one, disconnect. Make your phone forget open networks with common names. Never type a password into a page that pops up after joining a network you didn't expect, and use a VPN on public WiFi. Hunt mode can help you find where the copy is coming from.",
+      "frames": "Beacons with the same SSID element as the real network but a different BSSID, no RSN element (the element that announces WPA2 or WPA3), and the \"privacy\" bit in the capability field switched off."
+    },
+    "find_rogue_ap": {
+      "title": "Unknown radio using your network's name",
+      "what": "A radio broadcasting the name of a network you trusted, from a BSSID you haven't trusted.",
+      "why": "Most often it's innocent: your router or mesh has another radio (5 GHz, a second node) that you haven't trusted yet. If it's the same maker as your trusted radio, that's very likely. A different maker deserves a closer look.",
+      "how": "Copying a network name is trivial; any phone hotspot can do it. A copy of your network, even one with a password, can catch devices as they try to reconnect, or be used to test guessed passwords. On a work network it may be an unapproved access point someone plugged in.",
+      "defend": "Compare the BSSID with your router's admin page. If it's yours, open the alert and tap \"It's mine: trust it\". If not, use Hunt mode to walk towards it. Use WPA3, which resists password guessing, and a long random WiFi password.",
+      "frames": "Beacons whose SSID element matches your trusted name but whose BSSID (address 3 in the header) is not one you trusted. Compare the vendor, channel and security in the beacon inspector with your real radio."
+    },
+    "find_hotspot_clone": {
+      "title": "Copy of DeadPixel's hotspot",
+      "what": "Another radio is broadcasting DeadPixel's own hotspot name (DeadPixel-XXXX), or even its exact address.",
+      "why": "There's no innocent reason for another radio to use this board's unique name. Someone has noticed the board.",
+      "how": "It's the evil twin trick aimed at you: your phone may join the copy instead of the board, so the attacker sees what your phone sends, or shows you a fake DeadPixel page.",
+      "defend": "Make sure you're on the real board: your phone should ask for the hotspot password you set (an open copy won't), and Settings shows the board's own MAC under Chip. Consider moving or powering down the board. Hunt mode can help you find the copy.",
+      "frames": "Beacons with the SSID element DeadPixel-XXXX from a BSSID that isn't this board, or with this board's own BSSID. The board never hears its own transmissions, so a beacon carrying its address must come from someone else."
+    },
+    "find_karma": {
+      "title": "Karma-style fake access point",
+      "what": "One access point answering phones' \"is my network here?\" probe requests under several different network names.",
+      "why": "A real access point answers with its own name only. One BSSID answering as a coffee shop, an airport and someone's home network within a minute is almost certainly fake.",
+      "how": "Phones call out for networks they remember (see the probe sniffer on the Devices tab). A karma attack answers \"yes, that's me\" to every name it hears, so phones auto-join a network they think they know. Remembered open networks are the easiest to fake, because there's no password to get wrong.",
+      "defend": "Remove old open networks from your phone's saved list and turn off auto-join for public WiFi. Don't save networks as \"hidden\": that makes phones call out for them by name everywhere. Use a VPN on networks you don't control.",
+      "frames": "Probe response frames (management subtype 5) from one BSSID, each with a different SSID element, usually right after a phone's probe request for that name."
+    },
+    "one_radio": {
+      "title": "One radio mode at a time",
+      "what": "This board has one radio and little memory. So WiFi listening (Devices, packet monitor, Hunt, monitor mode), Bluetooth and being on a network take turns. A quick WiFi scan works next to Bluetooth, a joined network or monitor mode, but not Hunt or the packet monitor.",
+      "why": "Running everything at once made the board crash. Taking turns keeps it stable. Monitor mode stays on and resumes by itself. Bigger boards (ESP32-S3) may run both later."
+    },
+    "ble_scan": {
+      "title": "Bluetooth scan (passive)",
+      "what": "Listens for Bluetooth Low Energy (BLE) adverts: short \"I'm here\" packets phones, earbuds, watches and trackers send several times a second.",
+      "why": "Most gadgets broadcast all day, even in your pocket. See what's around and what each one gives away. DeadPixel never asks, connects or pairs, so devices can't tell it's there."
+    },
+    "ble_devices": {
+      "title": "Bluetooth devices",
+      "what": "Different Bluetooth addresses heard since you pressed Start (up to 64; the quietest is dropped when the list is full). The list lives in RAM and clears on reboot.",
+      "why": "One gadget can show up several times: phones and many accessories change their private address every few minutes, so the old entry goes quiet and a new one appears."
+    },
+    "ble_trackers": {
+      "title": "Trackers",
+      "what": "Devices whose adverts match a known item-tracker format: Apple Find My (AirTag and compatible), Google Find Hub, Samsung SmartTag, Tile, or the shared Apple/Google unwanted-tracker format.",
+      "why": "Trackers are everywhere and almost all of them belong to someone's keys or bag. What matters is a tracker that is away from its owner and keeps travelling with you."
+    },
+    "tracker_separated": {
+      "title": "Away from its owner (separated)",
+      "what": "Many trackers change how they advertise after a while away from their owner's phone (about 30 minutes for Apple and Google).",
+      "why": "Near its owner, it's just someone's keys walking past. Away from its owner and moving with you is the stalking pattern. Some trackers don't say; those show \"can't tell\"."
+    },
+    "tracker_with_you": {
+      "title": "With you for",
+      "what": "How long DeadPixel has heard this tracker at the same address, with no gap of 5 minutes or more.",
+      "why": "A separated tracker with you for 10 minutes raises an alert. It only means something if you've been moving: sit still and a neighbour's lost tag stays \"with you\" too."
+    },
+    "ble_adverts": {
+      "title": "Advertisements",
+      "what": "Each BLE device broadcasts small \"I'm here\" packets on three channels (37, 38, 39) a few times a second. Each packet holds up to 31 bytes: maybe a name, the services it offers, and data from its maker.",
+      "why": "Adverts are public by design: anyone nearby can read them with a phone or a board like this. That's why good devices use private, changing addresses and keep personal details out of their adverts."
+    },
+    "ble_kind": {
+      "title": "What it is",
+      "what": "DeadPixel's best guess from the advert's format: maker data, service numbers and name. It says \"likely\" because adverts can be copied or faked.",
+      "why": "The guess tells you what a device probably is without connecting to it. Tap the (i) under \"Explain this finding\" for trackers and beacons."
+    },
+    "ble_name": {
+      "title": "Device name",
+      "what": "The name the device chose to put in its advert, if any. Many devices leave it out to save space or for privacy.",
+      "why": "Names often give away more than they should, like \"Sam's Watch\" or a model number. Anyone nearby can read them, so it's worth renaming your own gadgets to something boring."
+    },
+    "ble_address": {
+      "title": "Bluetooth address",
+      "what": "The 6-byte address the device used for this advert. It looks like a WiFi MAC address, but in BLE most devices use random addresses instead of their real hardware one.",
+      "why": "A fixed address lets anyone follow a device from place to place. That's why phones change theirs every few minutes, and why a tracker that keeps the same address all day stands out."
+    },
+    "ble_addr_type": {
+      "title": "Address type",
+      "what": "Public: fixed hardware address. Random static: made up, fixed until reset. Private: changes every few minutes (resolvable ones only by the owner's devices).",
+      "why": "It shows how trackable a device is. Public and static addresses can be followed. Private ones are built not to be."
+    },
+    "ble_company": {
+      "title": "Company ID",
+      "what": "A 2-byte number at the start of the manufacturer data, assigned by the Bluetooth SIG to each company (Apple is 0x004C, Microsoft 0x0006, Samsung 0x0075).",
+      "why": "It names who defined the data, not who made the radio. Copied or fake adverts can carry any company ID, so treat it as a strong hint, not proof."
+    },
+    "ble_mfr_data": {
+      "title": "Manufacturer data",
+      "what": "The bytes after the company ID, in the company's own format. DeadPixel shows the first 12. Apple packs typed messages in here (Find My, Nearby, AirPods status); iBeacons put their ID here too.",
+      "why": "This is where most device-specific clues hide, and where trackers announce whether they're with their owner. Changing bytes are normal: many devices rotate keys or counters."
+    },
+    "ble_services": {
+      "title": "Services",
+      "what": "16-bit service numbers the device lists or attaches data to. Standard ones (heart rate 180D, battery 180F) come from the Bluetooth SIG; companies register others (Fast Pair FE2C, Tile FEED, Samsung FD5A, Eddystone FEAA, the shared tracker format FCB2).",
+      "why": "Services tell you what a device does without connecting to it, which is how DeadPixel recognises trackers and beacons."
+    },
+    "ble_connectable": {
+      "title": "Connectable",
+      "what": "Whether the advert invites connections (\"connectable\") or is broadcast only.",
+      "why": "Connectable devices accept a phone pairing or reading data from them. DeadPixel never connects; it only reports what the advert says. Broadcast-only devices are often beacons and trackers."
+    },
+    "ble_tx_power": {
+      "title": "Transmit power",
+      "what": "How loud the device says it is transmitting, in dBm, if it includes that in its advert.",
+      "why": "Comparing this with the signal you hear gives a rough distance: the bigger the drop, the further away (walls and bodies make it rough)."
+    },
+    "find_tracker": {
+      "title": "Tracker travelling with you",
+      "what": "A Bluetooth item tracker that says it is away from its owner has stayed near DeadPixel, at the same address, for 10 minutes or more.",
+      "why": "If you have been moving (walking, driving, on a bus), a tracker that keeps up with you may be hidden in your bag, coat or car. If you were sitting still, it is more likely a lost tracker or a neighbour's, because nothing about it had to move with you.",
+      "how": "Item trackers have no GPS. They broadcast a short advert, and any phone on the finding network (millions of iPhones or Androids) that hears it reports where it heard it, encrypted, to the owner. Hiding one on someone lets the owner see where they go. To make that harder, trackers switch to a \"separated\" mode after time away from their owner, which other people's phones (and DeadPixel) can recognise.",
+      "defend": "Check bags, pockets, coat linings and the car (under seats, wheel arches, the boot). Your phone can scan too: iPhones alert automatically, and Android has \"Unknown tracker alerts\" in its safety settings, with a manual scan. Hunt for it by walking around: the signal on the Bluetooth tab rises as you get closer. Many trackers can be made to play a sound from a phone that found them. If you think someone is tracking you, keep it and contact the police or a support service before disabling it, because it is evidence.",
+      "frames": "BLE advertisements (non-connectable, about every 2 s). Apple Find My: manufacturer data 4C 00 12 19 + 25 bytes when separated (12 02 near the owner). Shared format: service data FCB2 with a near-owner bit of 0. Google Find Hub: service data FEAA with frame type 0x41."
+    },
+    "find_security_down": {
+      "title": "Your network's security got weaker",
+      "what": "Your trusted network now uses weaker security than when you trusted it: for example WPA3 became WPA2, or it went to a WPA2/WPA3 \"mixed\" mode, or management-frame protection (PMF) is no longer required.",
+      "why": "Weaker security is easier to break. Often it's innocent: a router update reset a setting, or someone switched to mixed mode so an old printer or games console could join. Still worth checking, because you didn't choose it.",
+      "how": "DeadPixel remembered how your router looked when you trusted it. Every beacon it hears from that radio is compared with that, and the same weaker setting has to show in 3 beacons in a row before it counts. Nothing is sent to the router.",
+      "defend": "Log in to your router (the address is usually on a sticker on it) and look at the WiFi security setting. Pick WPA3, or WPA2/WPA3 if some devices can't do WPA3, and set PMF to \"required\" or \"capable\". If you changed it on purpose, open this alert and tap \"That's fine, update normal\".",
+      "frames": "The RSN element in the beacons: its key-management (AKM) list shows WPA2 (PSK), WPA3 (SAE) or both, and its capability bits 6 and 7 show PMF required / capable. No RSN element plus the privacy bit means WEP; no privacy bit means open."
+    },
+    "find_security_up": {
+      "title": "Your network's security changed (stronger)",
+      "what": "Your trusted network now uses stronger security than when you trusted it, for example WPA2 became WPA2/WPA3, or PMF is now required.",
+      "why": "Good news, usually: a router update or someone tidying the settings. It's shown so you know your router changed, because a change you didn't make is still worth knowing about.",
+      "how": "Same as the other \"what changed\" checks: DeadPixel compares each beacon from your trusted radio with how it looked when you trusted it, and the new setting has to show in 3 beacons in a row.",
+      "defend": "Nothing to fix. If some older devices stopped joining, that's why. Tap \"That's fine, update normal\" so DeadPixel compares with the new setting from now on.",
+      "frames": "The RSN element of the beacons: more AKM suites (SAE = WPA3) or the PMF-required bit (bit 6 of RSN capabilities) newly set."
+    },
+    "find_wps_on": {
+      "title": "WPS switched on",
+      "what": "WPS, the \"push a button to connect\" feature, is now on for your trusted network. It was off when you trusted it.",
+      "why": "WPS has known weaknesses: on many routers its PIN can be guessed in hours, which gives away the WiFi password. Most homes don't need it. Router updates sometimes switch it back on.",
+      "how": "Routers announce WPS in a vendor element of their beacons. DeadPixel saw it appear and stay for 3 beacons in a row.",
+      "defend": "Turn WPS off in the router's WiFi settings (sometimes called \"WPS\", \"Push button\" or \"PIN\"). If you need it for a moment to add a device, switch it off again afterwards. If you meant to leave it on, tap \"That's fine, update normal\".",
+      "frames": "A vendor-specific element (id 221) with Microsoft's prefix 00:50:F2 and type 4 = WPS. It usually also says whether the router is \"configured\" and which methods (button, PIN) it offers."
+    },
+    "find_radio_changed": {
+      "title": "Your router changed a setting",
+      "what": "Your trusted radio moved to another WiFi channel, or its country code changed.",
+      "why": "Usually nothing: routers on \"auto channel\" pick a quieter channel by themselves, often after a restart. A country code change is rarer (a reset or an update). Worth a look only if you didn't expect it.",
+      "how": "DeadPixel compares the channel (DS parameter element) and country element of each beacon with how your radio looked when you trusted it; the new value has to show in 3 beacons in a row.",
+      "defend": "If your router uses auto channel, tap \"That's fine, update normal\". If you set a fixed channel and it moved, check the router's settings and whether it restarted. A radio that copies your name AND your address on another channel would be unusual: the rogue AP and evil twin checks watch for copies.",
+      "frames": "Element 3 (DS parameter set) carries the channel; element 7 carries the country code and its allowed channels and power."
+    },
+    "normal_fp": {
+      "title": "Normal (when you trusted it)",
+      "what": "How this radio looked when you trusted it: its security, PMF, WPS, channel and country. DeadPixel compares every beacon with it.",
+      "why": "If one of these changes, you get a \"what changed\" alert, because problems often start as a quiet change nobody noticed. Tap \"That's fine, update normal\" on an alert to make the new look the normal one."
+    },
+    "what_changed": {
+      "title": "What changed",
+      "what": "DeadPixel compares what it hears now with what you said was normal: how your trusted router looks, and which networks are usually around.",
+      "why": "Problems often start as a quiet change nobody noticed, like a router update that turned WPS back on. One line that says \"this is different\" is easier to act on than a list of everything.",
+      "how": "Listen-only. It compares the beacons it already hears with two saved lists: your trusted routers' normal look (taken when you trusted them) and the networks you marked as normal. Nothing is sent. It only compares while DeadPixel is listening (monitor mode or the Devices tab)."
+    },
+    "set_normal": {
+      "title": "This is normal",
+      "what": "Saves the WiFi networks DeadPixel has heard so far as \"normal\". Networks that show up later are counted as new.",
+      "why": "Only tap it somewhere you know, like home, after listening for a minute or two so it has heard your neighbours. Tapping it again replaces the list. Only the networks' addresses are saved, in the board's own memory."
+    },
+    "new_neighbors": {
+      "title": "New networks nearby",
+      "what": "Networks DeadPixel hears now that weren't around when you tapped \"This is normal\".",
+      "why": "Usually harmless: a neighbour's new router, a phone hotspot, a passing car. It's a counter, not an alert. Look closer if one sits next to you for days. Tap \"That's fine\" to add one to normal."
+    },
+    "find_new_lan_device": {
+      "title": "New device on your network",
+      "what": "A device DeadPixel hasn't seen before is on your network. It isn't on the list you marked with \"These are all mine\".",
+      "why": "Usually it's fine: a new gadget, a guest, or your own phone with a fresh private address. Check it's one of yours. If you don't recognise it, someone may know your WiFi password.",
+      "how": "Listen-only. While the board is on your network, it notes the devices that announce themselves (ARP, DHCP, mDNS and so on) and compares each new one with your saved list. Nothing is sent to the device.",
+      "defend": "Tap it on the Network tab to see its maker and name. If it's yours, tap \"It's mine\". If it isn't, change your WiFi password (and any devices you want to keep will need it again), and check the router's list of connected devices.",
+      "frames": "Its first ARP, DHCP or mDNS broadcast on the joined network: the sender's MAC address is what's compared. A MAC whose second digit is 2, 6, A or E is a private (made-up) address."
+    },
+    "private_mac": {
+      "title": "Private address",
+      "what": "This address is \"private\": the device made it up instead of using its built-in one.",
+      "why": "Phones and laptops change these so they're harder to track. That means one phone can look like a new device after it changes address. Marking it \"mine\" again is normal."
+    },
+    "lan_mine": {
+      "title": "These are all mine",
+      "what": "Saves every device on this list as one of yours, for this network. Only their addresses are saved, on the board.",
+      "why": "After that, a device DeadPixel hasn't seen gets a NEW tag and one alert. Wait a few minutes after joining so it has heard your devices, and only tap it if you recognise them."
+    },
+    "ble_kind_findmy": {
+      "title": "Apple Find My accessory",
+      "what": "A device on Apple's Find My network: an AirTag or a third-party tracker or accessory that works with it. Its manufacturer data carries Apple's type 0x12 message.",
+      "why": "Near its owner it is harmless and changes address every 15 minutes or so. Away from its owner (\"separated\") it keeps one address for up to a day so the network can find it; one that follows you around is the stalking pattern DeadPixel alerts on.",
+      "how": "The advert carries part of a public key. Passing Apple devices encrypt their own location with it and upload it; only the owner can decrypt where their tracker is. The key changes on a schedule so strangers can't link sightings, but more slowly when separated.",
+      "defend": "iPhones warn about unknown AirTags travelling with you; Android can scan for them under Safety & emergency, Unknown tracker alerts. A found AirTag can be made to play a sound, and an NFC-capable phone can read its serial number.",
+      "frames": "Manufacturer data 4C 00 (Apple) then 12 (Find My) and a length: 19 (25 bytes) when separated, 02 when near the owner."
+    },
+    "ble_kind_dult": {
+      "title": "Location tracker (shared unwanted-tracker format)",
+      "what": "A tracker using the format Apple and Google designed together (an IETF draft called DULT, \"Detecting Unwanted Location Trackers\") so any phone can spot it, whichever network it belongs to. The finding network byte says whose: 1 Apple, 2 Google, 3 Samsung, 4 Amazon.",
+      "why": "This format exists precisely so that people can find trackers hidden on them. One bit says whether it's near its owner; a separated tracker that stays with you is worth looking for.",
+      "how": "Service data with UUID FCB2, then a network ID byte and a status byte whose lowest bit is 1 near the owner and 0 when separated. The address rotates every 15 minutes near the owner and once a day when separated.",
+      "defend": "Same as any tracker: check your belongings, use your phone's unknown-tracker scan, and walk around with the Bluetooth tab to find it by signal strength.",
+      "frames": "Service data (AD type 0x16): B2 FC [network ID] [status]. Status bit 0: 1 = near owner, 0 = separated."
+    },
+    "ble_kind_findhub": {
+      "title": "Google Find Hub tracker",
+      "what": "A tracker on Google's Find Hub (formerly Find My Device) network, which Android phones help to locate. It reuses the Eddystone service number FEAA with its own frame type.",
+      "why": "When \"unwanted tracking protection\" is on (frame type 0x41) it changes address much less often, like a separated AirTag. That state is the one to watch if it follows you.",
+      "how": "The advert carries a rotating ephemeral ID. Android phones that hear it report an encrypted location only the owner can read.",
+      "defend": "Android's Unknown tracker alerts cover Find Hub tags; iPhones also detect them through the shared unwanted-tracker standard. Search your belongings and use signal strength to home in.",
+      "frames": "Service data (AD type 0x16): AA FE, then frame type 0x40 (normal) or 0x41 (unwanted tracking protection on), then the ephemeral ID."
+    },
+    "ble_kind_smarttag": {
+      "title": "Samsung SmartTag",
+      "what": "A Samsung Galaxy SmartTag, found through Samsung's SmartThings Find network (Galaxy phones). Recognised by its service number FD5A.",
+      "why": "DeadPixel can't yet tell from its advert whether it is with its owner, so no automatic alert; check how long it has been with you.",
+      "how": "Like other trackers, it broadcasts a rotating ID that nearby Galaxy phones report, encrypted, to the owner.",
+      "defend": "Galaxy phones can scan for unknown tags (SmartThings, Unknown Tag Search); newer tags also use the shared format other phones understand.",
+      "frames": "Service data (AD type 0x16) with UUID FD5A, followed by Samsung's own state and ID bytes."
+    },
+    "ble_kind_tile": {
+      "title": "Tile tracker",
+      "what": "A Tile item tracker, recognised by Tile's service numbers FEED / FEEC.",
+      "why": "Older Tiles used one fixed address, which makes them easy to follow, for good and bad. DeadPixel can't tell whether one is with its owner, so watch how long it stays with you.",
+      "how": "Phones running the Tile app (or Life360) report where they heard a Tile. Tile also offers a \"Scan and Secure\" scan in its app to find Tiles travelling with you.",
+      "defend": "Use Tile's Scan and Secure, your phone's unknown-tracker scan, and walk around with the Bluetooth tab watching the signal.",
+      "frames": "16-bit service UUID FEED or FEEC in the service list or service data."
+    },
+    "ble_kind_ibeacon": {
+      "title": "iBeacon",
+      "what": "A small fixed beacon (in shops, museums, offices) broadcasting an ID in Apple's iBeacon format: a 16-byte UUID plus \"major\" and \"minor\" numbers.",
+      "why": "Beacons don't track you by themselves: apps on your phone listen for them to know where you are indoors. Lots of them around often means an app ecosystem that wants your location.",
+      "how": "An app knows the UUID of its venue's beacons. When the phone hears one, the app learns \"you're at entrance 7\" and can show offers or log your visit.",
+      "defend": "Turn off Bluetooth scanning for apps that don't need it (Android: Location > Bluetooth scanning; check app permissions for nearby devices).",
+      "frames": "Manufacturer data 4C 00 02 15, then UUID (16 bytes), major (2), minor (2) and the expected signal at 1 m."
+    },
+    "ble_kind_eddystone": {
+      "title": "Eddystone beacon",
+      "what": "A beacon using Google's open Eddystone format: a fixed ID (UID frame), a web link (URL frame) or sensor readings (TLM frame).",
+      "why": "Like iBeacons, these help apps know where you are indoors. A URL frame can point to any website, so treat it like any unknown link.",
+      "how": "Phones or apps that listen for the format read the ID or link and act on it.",
+      "defend": "Limit which apps may scan for nearby devices; don't open beacon links you don't trust.",
+      "frames": "Service data (AD type 0x16): AA FE then a frame type: 0x00 UID, 0x10 URL, 0x20 TLM, 0x30 EID."
+    },
+    "ble_kind_apple": {
+      "title": "Apple device",
+      "what": "An iPhone, iPad, Mac, Apple Watch or AirPods, sending Apple's \"Continuity\" messages (Handoff, Nearby, AirPods pairing pop-ups) in its manufacturer data.",
+      "why": "These adverts use private, rotating addresses, but researchers have shown that their contents can reveal things like whether the screen is on. You can't switch them off without turning Bluetooth off."
+    },
+    "ble_kind_microsoft": {
+      "title": "Windows device",
+      "what": "A Windows PC or accessory advertising Microsoft data (company ID 0x0006), for example for Swift Pair or cross-device features.",
+      "why": "Laptops left with Bluetooth on announce themselves wherever they go; the name often includes the owner's or company's naming scheme."
+    },
+    "ble_kind_fastpair": {
+      "title": "Google Fast Pair accessory",
+      "what": "Earbuds, headphones or a speaker advertising Google Fast Pair (service FE2C), so Android phones can pop up a one-tap pairing card.",
+      "why": "Normal for headphones in pairing mode or in use. The advert includes a model ID that can reveal the exact product."
+    },
+    "ble_kind_named": {
+      "title": "Named device",
+      "what": "Nothing in its advert matched a format DeadPixel knows, but it broadcasts a name.",
+      "why": "The name is often the best clue: fitness bands, smart bulbs, car kits and toys usually advertise their model name."
+    },
+    "ble_kind_unknown": {
+      "title": "Unknown device",
+      "what": "An advert with no name and no format DeadPixel recognises (yet). Many devices send almost empty adverts and only reveal more to a phone that actively asks.",
+      "why": "DeadPixel never asks (it scans passively), so some devices stay anonymous. That's the price of staying invisible."
+    },
+    "net_station": {
+      "title": "Joining a network (station mode)",
+      "what": "Joins your WiFi network as one more device while the hotspot stays up for your phone.",
+      "why": "Only join networks you own or may use; the board just connects and asks for an address, like a phone does."
+    },
+    "net_channel": {
+      "title": "Why the hotspot changes channel",
+      "what": "The board has one radio, so its hotspot moves to the channel of the network it joins.",
+      "why": "Your phone usually follows within seconds; if not, pick the DeadPixel hotspot again in WiFi settings."
+    },
+    "net_password": {
+      "title": "How the network password is kept",
+      "what": "With Remember ticked, the password is saved on the board so it can rejoin later, and it is never shown on screen or in the log.",
+      "why": "Anyone with the board and a USB cable could read it out, so keep the board safe or leave Remember off."
+    },
+    "net_auto": {
+      "title": "Rejoin after restart",
+      "what": "The board rejoins the saved network at every power-up. If the router is off, it keeps trying, waiting longer each time (up to a minute).",
+      "why": "Handy for a board on a shelf watching your network. While joined, WiFi listening and Bluetooth stay off, and monitor mode waits."
+    },
+    "net_ip": {
+      "title": "IP address and subnet mask",
+      "what": "The address your router gave the board, and the mask that says which addresses are local. Mask 255.255.255.0 = same first three numbers.",
+      "why": "If your network uses 192.168.4.x (DeadPixel's own hotspot range), the board won't join. It couldn't tell the two apart."
+    },
+    "net_gateway": {
+      "title": "Gateway (router)",
+      "what": "The device that connects this network to the internet, usually your WiFi router.",
+      "why": "It's normally the busiest device and hands out addresses. A second device claiming its job is worth a look: a misconfigured extender, or something in the middle."
+    },
+    "lan_devices": {
+      "title": "Devices on this network",
+      "what": "Everything DeadPixel heard on the network it joined, from what devices announce to everyone: \"who has this address?\" (ARP), \"can I have an address?\" (DHCP), \"I'm a printer\" (mDNS).",
+      "why": "See what's on your network without scanning it. Check unknown names against what you own. Keeps 32 devices; clears when the board leaves."
+    },
+    "lan_quiet": {
+      "title": "Why a device can be missing",
+      "what": "Listening only catches devices that speak up. Most do within a minute or two. A sleeping camera or wired-only box may stay quiet for ages.",
+      "why": "Finding quiet ones means asking every address, which sends traffic. That's the opt-in Network Check-up, for networks you own."
+    },
+    "lan_ip": {
+      "title": "Address on the network",
+      "what": "The IPv4 address your router gave this device, like a house number on your street.",
+      "why": "It can change when the device reconnects, so the MAC is the steadier way to recognise it."
+    },
+    "lan_name": {
+      "title": "Name it gave",
+      "what": "The name the device announced itself with (DHCP, mDNS or NetBIOS), like \"lounge-tv\".",
+      "why": "Set by the device or its owner, so it's a hint, not proof of what it is."
+    },
+    "lan_info": {
+      "title": "What it announced",
+      "what": "A service or system string the device broadcast, like \"_googlecast._tcp\" or a UPnP server name.",
+      "why": "Tells you what kind of thing it is: a cast target, a printer, a media server."
+    },
+    "lan_mac": {
+      "title": "MAC address on the network",
+      "what": "The device's hardware address, as seen on this network. The first half names the maker, unless the device uses a private (randomized) address.",
+      "why": "Phones usually use a different private address on each network, so the same phone can look new here and on DeadPixel's Devices tab. Nicknames you give it work on both tabs."
+    },
+    "lan_how_arp": {
+      "title": "Heard by ARP",
+      "what": "The device asked the network \"who has this address?\", which also gives away its own (ARP).",
+      "why": "Almost every device does this, so it is the surest sign something is there."
+    },
+    "lan_how_dhcp": {
+      "title": "Heard by DHCP",
+      "what": "The device asked the router for an address and often sent its name too, like \"Pixel-7\" (DHCP).",
+      "why": "It is the best source of names; an answer from anything but your router means a second address server."
+    },
+    "lan_how_mdns": {
+      "title": "Heard by mDNS",
+      "what": "The device announced its name and what it offers, like printing or AirPlay (mDNS, also called Bonjour).",
+      "why": "What a device offers helps you work out what it is."
+    },
+    "lan_how_ssdp": {
+      "title": "Heard by SSDP (UPnP)",
+      "what": "The device announced itself as a TV, console, router or media server, often naming its software (SSDP / UPnP).",
+      "why": "The software name and version help you identify the device."
+    },
+    "lan_how_netbios": {
+      "title": "Heard by NetBIOS",
+      "what": "The device announced a Windows-style name, like \"DESKTOP-4JK2\" (NetBIOS).",
+      "why": "It names Windows PCs, NAS boxes and printers that don't use mDNS."
+    },
+    "live_log": {
+      "title": "Live log",
+      "what": "What the board is doing, line by line: tools starting, networks joined, alerts, warnings.",
+      "why": "When something breaks, the last few lines usually say why. Passwords are never written here. Real network names and addresses are, so switch on demo mode before filming."
+    },
+    "chk_mode": {
+      "title": "Network Check-up mode",
+      "what": "An opt-in mode for checking your own network: find every device, check risky open ports, read your router's port forwards.",
+      "why": "It sends traffic to devices, which is only OK on a network you own or may test. So it stays off until you switch it on."
+    },
+    "chk_consent": {
+      "title": "Permission for this network",
+      "what": "Your promise that you own this network or have permission to test it, saved for this network name and router only.",
+      "why": "Testing someone else's network can be against the law. A different network, or the same name from another router, asks again."
+    },
+    "chk_air": {
+      "title": "Over-the-air check-up",
+      "what": "A report card for the network the board joined, from what the router already broadcasts: encryption, WPS, signal, channel and look-alikes.",
+      "why": "It sends nothing, so it is safe anywhere. It shows the easy wins in your router's settings."
+    },
+    "chk_grade": {
+      "title": "Check-up grade",
+      "what": "A to D comes from the worst thing found: A nothing to fix, B small, C worth fixing, D fix soon. F means no real encryption at all.",
+      "why": "One letter to track: fix the top row, check again, watch the grade go up."
+    },
+    "chk_enc_ok": {
+      "title": "Encryption is up to date",
+      "what": "Your network uses WPA2 or WPA3 (or a company-style login) with the modern AES cipher.",
+      "why": "That is what you want. Keep a long WiFi password: encryption is only as strong as the password."
+    },
+    "chk_enc_unknown": {
+      "title": "Encryption type not recognised",
+      "what": "The board couldn't name the encryption this router uses (for example WAPI, or a type newer than this firmware).",
+      "why": "Not a problem by itself. Check your router's WiFi settings to see which type it uses."
+    },
+    "chk_open": {
+      "title": "Open network: no password",
+      "what": "Anyone in range can join, and everything sent without HTTPS can be read by anyone nearby.",
+      "why": "Strangers can use your internet and reach the devices on your network.",
+      "fix": "In the router's WiFi settings, choose WPA2 or WPA3 and set a long password (12+ characters)."
+    },
+    "chk_owe": {
+      "title": "Enhanced Open",
+      "what": "No password to join, but each device's traffic is encrypted (OWE), so neighbours can't read it.",
+      "why": "Fine for a guest network. Anyone can still join, so keep your own devices on a password-protected network."
+    },
+    "chk_wep": {
+      "title": "WEP encryption: broken",
+      "what": "WEP is encryption from 1999. Free tools crack it in minutes.",
+      "why": "It is about as safe as no password: anyone nearby can join and read your traffic.",
+      "fix": "Switch to WPA2 or WPA3 in the router's WiFi settings. If a device can only do WEP, it is time to replace it."
+    },
+    "chk_wpa1": {
+      "title": "Old WPA encryption",
+      "what": "The original WPA (2003) with the TKIP cipher, a stopgap that has known weaknesses.",
+      "why": "It is much weaker than WPA2, and new devices may refuse to join or run slower.",
+      "fix": "Pick WPA2 (AES) or WPA3 in the router's WiFi settings."
+    },
+    "chk_mixed": {
+      "title": "WPA/WPA2 mixed mode",
+      "what": "The router accepts both old WPA and WPA2, so very old devices can still join.",
+      "why": "The old mode keeps TKIP alive on your network and can slow everything down.",
+      "fix": "Choose \"WPA2 only\" (AES) or WPA2/WPA3 in the router's settings, unless you really own a device from before 2006."
+    },
+    "chk_tkip": {
+      "title": "Old TKIP cipher still on",
+      "what": "Your network is WPA2 or newer, but it still allows the old TKIP cipher next to AES.",
+      "why": "TKIP has known weaknesses and limits WiFi speed.",
+      "fix": "In the router's WiFi settings, set encryption to AES (sometimes called CCMP) only."
+    },
+    "chk_wps_off": {
+      "title": "WPS is off",
+      "what": "The router doesn't offer WPS, the PIN and push-button way to join.",
+      "why": "Good: the WPS PIN has a design flaw that lets attackers work out the WiFi password."
+    },
+    "chk_wps": {
+      "title": "WPS is on",
+      "what": "The router offers WPS, the PIN or push-button way to join without typing the password.",
+      "why": "The PIN can be guessed in hours on many routers, which gives away the WiFi password.",
+      "fix": "Turn WPS off in the router's settings. If you use the button, turn it on only while pairing."
+    },
+    "chk_signal_ok": {
+      "title": "Signal is fine here",
+      "what": "The router comes in at a usable strength where the board sits.",
+      "why": "Devices in this spot should get a steady connection."
+    },
+    "chk_weak": {
+      "title": "Weak signal here",
+      "what": "The router is faint where the board sits (below -75 dBm).",
+      "why": "Devices here get slow, dropping connections and may fall back to slower, older modes.",
+      "fix": "Move the router higher and more central, away from metal and thick walls, or add a mesh point or extender."
+    },
+    "chk_channel_ok": {
+      "title": "Channel isn't crowded",
+      "what": "Few neighbouring networks share or overlap your router's channel in the last scan.",
+      "why": "Less waiting for the air means faster, steadier WiFi."
+    },
+    "chk_crowded": {
+      "title": "Crowded channel",
+      "what": "8 or more neighbouring networks share or overlap your router's channel (2.4 GHz channels closer than 5 apart overlap).",
+      "why": "Networks on the same air take turns, so everyone gets slower.",
+      "fix": "Set the router to channel 1, 6 or 11, whichever has the fewest networks on the Scan tab, or use 5 GHz for devices that support it."
+    },
+    "chk_noscan": {
+      "title": "Channel not checked yet",
+      "what": "There is no WiFi scan from the last 10 minutes to compare your channel with.",
+      "why": "Run a scan (Scan tab, listen-only) and check again to see how crowded your channel is."
+    },
+    "chk_lookalike_none": {
+      "title": "No look-alikes spotted",
+      "what": "DeadPixel has no evil twin, rogue radio or karma alert naming this network.",
+      "why": "It only knows what it heard while listening, so run monitor mode now and then."
+    },
+    "chk_lookalike": {
+      "title": "Look-alike of this network spotted",
+      "what": "DeadPixel raised an alert (evil twin, unknown radio or karma) that uses this network's name.",
+      "why": "Someone nearby may be copying your network to catch devices that join the wrong one.",
+      "fix": "Open the alert on the Monitor tab for details. If the radio isn't yours (an extender, a second router), use Hunt mode to find it."
+    },
+    "chk_sweep": {
+      "title": "Find every device (ARP sweep)",
+      "what": "The board asks every address on your network \"who has this address?\" (ARP), one every 25 ms, then asks the quiet ones once more.",
+      "why": "Every device must answer ARP, so this finds the quiet ones that listening misses. It sends traffic, so it only runs on a network you said you own."
+    },
+    "chk_active": {
+      "title": "ACTIVE",
+      "what": "The Network Check-up is sending questions to devices on your network right now.",
+      "why": "DeadPixel is passive by default, so it always shows when it sends. Stop it any time on the Network tab."
+    },
+    "lan_how_answered": {
+      "title": "Answered the check-up",
+      "what": "The device answered the board's \"who has this address?\" question (an ARP reply), usually during a device check.",
+      "why": "It proves the device is there right now, even if it never announces itself."
+    },
+    "chk_ports": {
+      "title": "Check open ports",
+      "what": "For each device found, the board knocks on 17 common doors (ports) and closes each straight away, max 4 at once. On web ports it sends one fixed GET / to read the page title; on FTP, SSH and Telnet it only reads their first line.",
+      "why": "An open door is a service listening on the network. Most are fine; a few (like Telnet) are old and easy to break into."
+    },
+    "chk_svc_telnet": {
+      "title": "Telnet is open (port 23)",
+      "what": "A remote control login from the 1970s. Everything, the password too, travels unencrypted.",
+      "why": "Anyone on your WiFi can read the password, and botnets try default Telnet logins all day.",
+      "fix": "Turn Telnet off in the device's settings or update its firmware. If you can't, replace the device or keep it on a guest network."
+    },
+    "chk_svc_ftp": {
+      "title": "FTP file transfer is open (port 21)",
+      "what": "An old way to copy files to and from the device. Logins travel unencrypted.",
+      "why": "Anyone on your WiFi could read the password and get at the files.",
+      "fix": "Switch FTP off if you don't use it. Use the device's app, SFTP or HTTPS instead."
+    },
+    "chk_svc_rdp": {
+      "title": "Remote Desktop is open (port 3389)",
+      "what": "A Windows computer accepts remote logins to its desktop.",
+      "why": "Fine if you use it, but a weak password or missing update lets others in.",
+      "fix": "Turn Remote Desktop off if you don't use it (Windows Settings, System, Remote Desktop). If you do, use a strong password and keep Windows updated."
+    },
+    "chk_svc_vnc": {
+      "title": "VNC screen sharing is open (port 5900)",
+      "what": "A screen sharing service: someone with the password can see and control the screen.",
+      "why": "VNC passwords are often short or missing, and some versions send them weakly protected.",
+      "fix": "Turn screen sharing off if you don't use it, or set a long password."
+    },
+    "chk_svc_rtsp": {
+      "title": "Video stream is open (RTSP, port 554)",
+      "what": "A camera or video device offers a live stream on your network.",
+      "why": "Many cameras stream without a password, so anyone on your WiFi can watch.",
+      "fix": "Set a password for the stream in the camera's app, or turn RTSP off. Update the camera."
+    },
+    "chk_svc_mqtt": {
+      "title": "MQTT is open (port 1883)",
+      "what": "A message service smart home gear uses to talk (for example Home Assistant).",
+      "why": "Without a password, anyone on your WiFi can read your sensors and switch your devices.",
+      "fix": "Turn on a username and password in the MQTT broker's settings."
+    },
+    "chk_svc_upnp": {
+      "title": "UPnP / AirPlay is open (port 5000)",
+      "what": "Often a router's UPnP service or an Apple device's AirPlay receiver.",
+      "why": "UPnP lets apps open holes in your router without asking. AirPlay is normal on Apple gear.",
+      "fix": "If it's the router and you don't need UPnP (games, some apps do), turn it off in the router's settings."
+    },
+    "chk_svc_http": {
+      "title": "Web page (HTTP) is open",
+      "what": "The device has a settings page, like most routers, printers and cameras.",
+      "why": "Plain HTTP isn't encrypted, so a login there can be read on the WiFi. Default passwords are common.",
+      "fix": "Make sure the device's login isn't the default. Use its HTTPS page or app if it has one."
+    },
+    "chk_svc_dns": {
+      "title": "DNS is open (port 53)",
+      "what": "The device answers name lookups (turning names into addresses).",
+      "why": "Normal for your router. On anything else it's unexpected: it could be a filter like Pi-hole, or something odd.",
+      "fix": "If it isn't your router and you didn't set up a DNS server, find the device and check what it runs."
+    },
+    "chk_svc_smb": {
+      "title": "File sharing is open (SMB)",
+      "what": "Windows-style file and printer sharing (ports 445 or 139), common on PCs and NAS drives.",
+      "why": "Fine at home, but shared folders without a password are open to every guest on your WiFi.",
+      "fix": "Check which folders are shared and that they need a password. Turn sharing off if you don't use it."
+    },
+    "chk_svc_ssh": {
+      "title": "SSH is open (port 22)",
+      "what": "An encrypted remote login, common on computers, NAS drives and Raspberry Pis.",
+      "why": "Safe by design; the risk is a default or weak password.",
+      "fix": "Change any default password (Pi, NAS) or use key login. Turn it off if unused."
+    },
+    "chk_svc_https": {
+      "title": "Web page (HTTPS) is open",
+      "what": "An encrypted settings page or service.",
+      "why": "Encrypted, so this is the good kind of web page. Just keep the login strong.",
+      "fix": "Nothing to fix. Make sure the device's password isn't the default."
+    },
+    "chk_svc_printer": {
+      "title": "Printer port is open",
+      "what": "A printer accepts print jobs over the network (port 9100 or IPP 631).",
+      "why": "Normal. Anyone on your WiFi can print, which is fine at home.",
+      "fix": "Nothing to fix at home. Keep guests on a guest network if you don't want them printing."
+    },
+    "chk_ports_grade": {
+      "title": "Open ports result",
+      "what": "Each device gets a letter from its worst open port: A nothing risky, B low, C worth fixing, D fix soon. The big letter is the worst of your devices and your router's port forwards.",
+      "why": "Start with the worst device, fix it with the ⓘ steps, run the check again, and watch the letter go up."
+    },
+    "chk_upnp": {
+      "title": "Router port forwards (UPnP)",
+      "what": "The board asks your router which port forwards apps and devices opened by themselves (UPnP). Read-only: it never adds, changes or removes one.",
+      "why": "Each forward is a door from the internet straight to a device in your home."
+    },
+    "chk_upnp_off": {
+      "title": "UPnP looks off",
+      "what": "Your router didn't answer the UPnP question.",
+      "why": "Good: apps and devices can't open doors in your router without you."
+    },
+    "chk_upnp_on": {
+      "title": "UPnP is on",
+      "what": "Your router lets any app or device open port forwards without asking you.",
+      "why": "Handy for games and video calls, but malware can use it to open doors too.",
+      "fix": "If nothing needs it, turn UPnP off in the router's settings. If you keep it, check this list now and then."
+    },
+    "chk_upnp_locked": {
+      "title": "UPnP is on (list hidden)",
+      "what": "Your router answers UPnP but won't share its list of port forwards.",
+      "why": "Apps can still open doors; you just can't see them from here.",
+      "fix": "Look in the router's admin page under UPnP or port forwarding. Turn UPnP off if nothing needs it."
+    },
+    "chk_upnp_error": {
+      "title": "Router check didn't finish",
+      "what": "The board couldn't finish asking your router about UPnP.",
+      "why": "Usually a busy router or low memory on the board. Nothing is wrong with your network.",
+      "fix": "Run the check again in a minute."
+    },
+    "chk_fwd": {
+      "title": "Port forward",
+      "what": "Your router sends traffic from the internet on this port to a device at home.",
+      "why": "Anyone online can reach that device's service. Risky ones, like remote desktop or file sharing, get attacked all day.",
+      "fix": "Don't recognise it? Remove it in the router's settings, and turn off UPnP in the app or device that made it."
+    },
+    "chk_names": {
+      "title": "Asking devices for their names",
+      "what": "After the sweep the board asks once, to everyone on your WiFi, \"who are you?\" (one mDNS and one SSDP question).",
+      "why": "Quiet devices answer with a name like \"lounge-tv\", so your list is easier to match to real things."
+    },
+    "chk_admin_http": {
+      "title": "Login page without HTTPS",
+      "what": "This device shows a login page over plain HTTP (no padlock).",
+      "why": "Your password crosses the WiFi unencrypted, so anything listening on the network could read it.",
+      "fix": "Use the HTTPS address if it has one, change the default password, and update the device. Never reuse that password elsewhere."
+    },
+    "chk_http_https": {
+      "title": "Sends you on to HTTPS",
+      "what": "The plain web page here only points your browser to the encrypted (HTTPS) version.",
+      "why": "Good: logins happen on the encrypted page.",
+      "fix": "Nothing to fix."
+    },
+    "chk_banner_ver": {
+      "title": "Shows its version",
+      "what": "The service told us its software name and version when we connected.",
+      "why": "Old versions can have known holes. The version alone doesn't mean it's unsafe.",
+      "fix": "Check the maker's site or app for updates, and turn on automatic updates if there's an option."
+    },
+    "chk_unknown": {
+      "title": "Not named yet",
+      "what": "A device on your network you haven't given a nickname. Usually it's just something you own: a phone with a private, changing address, a smart plug, a TV.",
+      "why": "Naming what you recognise makes a stranger stand out.",
+      "fix": "Match its maker and MAC to your devices (labels, settings screens), or switch things off one by one. Still can't place it? Change the WiFi password and check your router's device list."
+    },
+    "chk_spoof": {
+      "title": "Router's address claimed twice",
+      "what": "A second device answered for your router's address. That's how ARP spoofing works: something in the middle catches traffic meant for the router.",
+      "why": "It can be harmless: a new router, a mesh switching over, or a router restart.",
+      "fix": "If you didn't change your router or mesh, find the other MAC in your router's device list and unplug it, then change the WiFi password. Use HTTPS sites and a VPN until it's sorted."
+    },
+    "chk_two_ips": {
+      "title": "Answers for two addresses",
+      "what": "One device answered for two different addresses on your network.",
+      "why": "WiFi extenders and mesh nodes often do this for the devices behind them. On anything else it can mean a device is pretending to be another one.",
+      "fix": "If it's your extender or mesh, nothing to do. If not, look it up in your router's device list."
+    },
+    "chk_camera": {
+      "title": "Looks like a camera",
+      "what": "This device looks like a camera (its name, maker or page says so) and its video or web page is open on your network.",
+      "why": "Cameras often ship with default passwords and old software, and a weak one can let others watch.",
+      "fix": "Set a strong password, update its firmware, and turn off any remote or RTSP access you don't use."
+    },
+    "storage": {
+      "title": "Saved data",
+      "what": "Space on the board for history, so it survives a restart.",
+      "why": "When a kind of data reaches its limit, its oldest file is deleted first, so the board never fills up."
+    },
+    "storage_medium": {
+      "title": "Stored on",
+      "what": "Where saved data lives: the board's own flash.",
+      "why": "Flash is small and wears out slowly with writing, so DeadPixel saves in batches, not every second."
+    },
+    "storage_free": {
+      "title": "Free space",
+      "what": "How much room is left in the board's file system, which also holds this page.",
+      "why": "DeadPixel always keeps some space free so the phone page can still load."
+    },
+    "board_clock": {
+      "title": "Board clock",
+      "what": "The board has no clock battery, so your phone tells it the time whenever it connects.",
+      "why": "Saved history and exports need real dates. Until a phone connects, times count from power-up."
+    },
+    "history": {
+      "title": "History",
+      "what": "Every network, device, Bluetooth gadget and alert gets a first-seen and last-seen time, kept even after a restart. Each power-up is one session. That includes strangers' phones, the network names they asked for and Bluetooth addresses.",
+      "why": "It shows what was around and when, long after you looked. Changes are saved every 5 minutes, so a power cut loses at most the last few. Clear it before lending or selling the board."
+    },
+    "report": {
+      "title": "Findings report",
+      "what": "A readable summary of the saved history: alerts, weak networks, trackers and what was around, using the export filter above.",
+      "why": "Something to read, share or keep. Tap Print / Save as PDF to keep it as a PDF."
+    },
+    "export_howto": {
+      "title": "How to get your files",
+      "what": "Step-by-step ways to save an export on iPhone, Android or a laptop. The steps for this phone are marked.",
+      "why": "Phones handle downloads differently, and the iPhone home-screen app can't download files at all."
+    },
+    "export": {
+      "title": "Export",
+      "what": "Downloads the saved history to your phone as a file, straight from the board over the hotspot.",
+      "why": "Open it on a computer, keep a record of a session, or feed it to other tools."
+    },
+    "export_filter": {
+      "title": "What to export",
+      "what": "Everything, only what was heard in the last 30 minutes, only alerts, or only things first seen since your last export.",
+      "why": "Smaller files are quicker to download and easier to read. Time filters skip sessions where no phone set the board's clock."
+    },
+    "wigle_csv": {
+      "title": "Wigle CSV",
+      "what": "The file format of WiGLE, a public map of WiFi networks. One row per network or Bluetooth device.",
+      "why": "Spreadsheets open it too. Location columns are empty until DeadPixel has GPS, so WiGLE won't map these rows yet."
+    }
+  }
+}
